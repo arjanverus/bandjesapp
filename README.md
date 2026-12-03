@@ -37,7 +37,8 @@ Je hebt nodig: Node.js 20.12 of nieuer, een Vercel-account, en een oude telefoon
    ```bash
    cd web
    npm install
-   cp .env.example .env.local   # vul DATABASE_URL, GROUP_KEY en IMPORT_TOKEN in
+   npx vercel link
+   npx vercel env pull .env.local --environment=production   # of: cp .env.example .env.local en zelf invullen
    npm run db:init
    ```
    Voor `GROUP_KEY` en `IMPORT_TOKEN` kun je `openssl rand -hex 16` gebruiken.

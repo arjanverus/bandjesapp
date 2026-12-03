@@ -1,5 +1,6 @@
 import postgres from 'postgres'
 
+process.env.DATABASE_URL ||= process.env.POSTGRES_URL
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL ontbreekt (zie .env.example)')
   process.exit(1)
