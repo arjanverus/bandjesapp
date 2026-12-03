@@ -1,0 +1,24 @@
+{
+  "name": "bandjesapp-bot",
+  "version": "1.0.0",
+  "description": "WhatsApp-bot voor de BandjesApp",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "groups": "node --env-file-if-exists=.env src/groups.js",
+    "test": "node --env-file-if-exists=.env.test --test test/*.test.js",
+    "db:init": "node --env-file-if-exists=.env scripts/db-init.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "baileys": "^7.0.1",
+    "pino": "^10.4.0",
+    "postgres": "^3.4.10",
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^4.6.7"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  }
+}

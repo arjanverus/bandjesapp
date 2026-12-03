@@ -1,0 +1,85 @@
+-- BandjesApp schema (Postgres). Veilig om meerdere keren te draaien.
+
+create table if not exists members (
+  id          serial primary key,
+  name        text not null,
+  wa_jid      text unique,              -- WhatsApp-ID zoals de groep hem gebruikt (vaak @lid)
+  wa_alt      text,                     -- alternatieve ID (telefoonnummer-jid), indien bekend
+  opted_out   boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists concerts (
+  id            text primary key,       -- bv. "smashing-2027-06-18"
+  artist        text not null,
+  date          date not null,
+  venue         text,
+  city          text,
+  link          text,
+  price         text,
+  note          text,
+  source        text,                   -- 'concertradar' | 'link' | 'web'
+  sale_start    timestamptz,            -- eerste (pre)sale
+  presales      jsonb not null default '[]',
+  added_by      int references members(id),
+  hidden        boolean not null default false,
+  announced_at  timestamptz,            -- melding + aanmeldpoll verstuurd
+  saleday_at    timestamptz,            -- melding op de verkoopdag verstuurd
+  reminder_at   timestamptz,            -- reminder 1 week vooraf verstuurd
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists concerts_link_idx on concerts(link);
+
+create table if not exists rsvps (
+  concert_id  text not null references concerts(id) on delete cascade,
+  member_id   int  not null references members(id) on delete cascade,
+  status      text not null check (status in ('mee','misschien','niet')),
+  can_buy     boolean not null default false,
+  updated_at  timestamptz not null default now(),
+  primary key (concert_id, member_id)
+);
+
+-- Eén rij per kaartje. buyer = wie betaalde, holder = voor wie het is.
+create table if not exists tickets (
+  id          serial primary key,
+  concert_id  text not null references concerts(id) on delete cascade,
+  buyer_id    int  not null references members(id),
+  holder_id   int  references members(id),       -- null = nog niemand
+  spare       boolean not null default false,    -- kaartje is over / te overnemen
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+-- Polls die de bot verstuurde; nodig om versleutelde stemmen te ontcijferen.
+create table if not exists polls (
+  msg_id      text primary key,
+  chat_jid    text not null,
+  concert_id  text references concerts(id) on delete cascade,
+  kind        text not null check (kind in ('rsvp','bought')),
+  message     jsonb not null,           -- volledige WAMessage (proto als JSON)
+  created_at  timestamptz not null default now()
+);
+
+-- Berichten die de webapp in de groep wil laten zetten; de bot verstuurt ze.
+create table if not exists outbox (
+  id          serial primary key,
+  text        text not null,
+  mentions    jsonb not null default '[]',
+  created_at  timestamptz not null default now(),
+  sent_at     timestamptz
+);
+
+-- Links die de bot al heeft bekeken (ook als het geen concert was).
+create table if not exists seen_links (
+  url         text primary key,
+  concert_id  text references concerts(id) on delete set null,
+  seen_at     timestamptz not null default now()
+);
+
+-- Opslag voor Baileys-berichten (retries) – klein houden.
+create table if not exists wa_messages (
+  id          text primary key,         -- remoteJid:msgId
+  message     jsonb not null,
+  created_at  timestamptz not null default now()
+);

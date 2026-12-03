@@ -1,0 +1,129 @@
+'use server'
+
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
+import { sql } from '@/lib/db'
+import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts } from '@/lib/auth'
+
+const notify = (text) => sql`insert into outbox (text) values (${text})`
+const refresh = (id) => { revalidatePath('/'); if (id) revalidatePath(`/c/${id}`) }
+
+export async function chooseMember(formData) {
+  await requireAccess()
+  let id = Number(formData.get('member'))
+  const name = String(formData.get('name') || '').trim().slice(0, 40)
+  if (!id && name) {
+    const [m] = await sql`insert into members (name) values (${name}) returning id`
+    id = m.id
+  }
+  if (!id) redirect('/wie')
+  ;(await cookies()).set(MEMBER_COOKIE, String(id), cookieOpts)
+  redirect(String(formData.get('next') || '/'))
+}
+
+export async function setRsvp(formData) {
+  const me = await requireMember()
+  const id = String(formData.get('concert'))
+  const status = String(formData.get('status'))
+  if (status === 'weg') {
+    await sql`delete from rsvps where concert_id = ${id} and member_id = ${me.id}`
+  } else if (['mee', 'misschien', 'niet'].includes(status)) {
+    const can_buy = status !== 'niet' && formData.get('can_buy') === 'on'
+    await sql`
+      insert into rsvps (concert_id, member_id, status, can_buy) values (${id}, ${me.id}, ${status}, ${can_buy})
+      on conflict (concert_id, member_id) do update set status = excluded.status, can_buy = excluded.can_buy, updated_at = now()`
+  }
+  refresh(id)
+}
+
+export async function addTickets(formData) {
+  const me = await requireMember()
+  const id = String(formData.get('concert'))
+  const holders = formData.getAll('holder').map(Number).filter(Boolean)
+  const extra = Math.max(0, Math.min(10, Number(formData.get('extra') || 0)))
+  if (!holders.length && !extra) return
+  const [c] = await sql`select * from concerts where id = ${id}`
+  for (const h of holders) {
+    await sql`insert into tickets (concert_id, buyer_id, holder_id) values (${id}, ${me.id}, ${h})`
+    await sql`insert into rsvps (concert_id, member_id, status) values (${id}, ${h}, 'mee')
+              on conflict (concert_id, member_id) do update set status = 'mee', updated_at = now()`
+  }
+  for (let i = 0; i < extra; i++) {
+    await sql`insert into tickets (concert_id, buyer_id, holder_id, spare) values (${id}, ${me.id}, null, true)`
+  }
+  const names = holders.length ? (await sql`select name from members where id in ${sql(holders)} order by name`).map((m) => m.name) : []
+  const total = holders.length + extra
+  await notify(`🎫 ${me.name} heeft ${total} kaart${total > 1 ? 'en' : ''} voor ${c.artist}` +
+    (names.length ? ` voor ${names.join(', ')}` : '') + (extra ? `${names.length ? ', plus' : ':'} ${extra} over` : '') + '.')
+  refresh(id)
+}
+
+export async function markSpare(formData) {
+  const me = await requireMember()
+  const tid = Number(formData.get('ticket'))
+  const [t] = await sql`select t.*, c.artist from tickets t join concerts c on c.id = t.concert_id where t.id = ${tid}`
+  if (!t || (t.holder_id !== me.id && t.buyer_id !== me.id)) return
+  await sql`update tickets set spare = true, updated_at = now() where id = ${tid}`
+  if (t.holder_id === me.id) {
+    await sql`update rsvps set status = 'niet', can_buy = false, updated_at = now() where concert_id = ${t.concert_id} and member_id = ${me.id}`
+  }
+  await notify(`🔁 ${me.name} kan toch niet naar ${t.artist}. Er is een kaartje over, wie neemt het over?`)
+  refresh(t.concert_id)
+}
+
+export async function takeTicket(formData) {
+  const me = await requireMember()
+  const tid = Number(formData.get('ticket'))
+  const [t] = await sql`select t.*, c.artist from tickets t join concerts c on c.id = t.concert_id where t.id = ${tid} and t.spare`
+  if (!t) return
+  await sql`update tickets set holder_id = ${me.id}, spare = false, updated_at = now() where id = ${tid}`
+  await sql`insert into rsvps (concert_id, member_id, status) values (${t.concert_id}, ${me.id}, 'mee')
+            on conflict (concert_id, member_id) do update set status = 'mee', updated_at = now()`
+  const [b] = await sql`select name from members where id = ${t.buyer_id}`
+  await notify(`✅ ${me.name} neemt het kaartje voor ${t.artist} over. Regel het even met ${b.name}.`)
+  refresh(t.concert_id)
+}
+
+export async function removeTicket(formData) {
+  const me = await requireMember()
+  const tid = Number(formData.get('ticket'))
+  const [t] = await sql`select * from tickets where id = ${tid}`
+  if (!t || t.buyer_id !== me.id) return
+  await sql`delete from tickets where id = ${tid}`
+  refresh(t.concert_id)
+}
+
+export async function addConcert(formData) {
+  const me = await requireMember()
+  const artist = String(formData.get('artist') || '').trim()
+  const date = String(formData.get('date') || '')
+  if (!artist || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return
+  const sale = String(formData.get('sale_start') || '')
+  const saleIso = sale ? new Date(sale + (sale.length === 16 ? ':00' : '') + amsterdamOffset(sale)).toISOString() : null
+  const id = `${artist.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}-${date}`
+  await sql`
+    insert into concerts (id, artist, date, venue, city, link, source, sale_start, presales, added_by)
+    values (${id}, ${artist}, ${date}, ${String(formData.get('venue') || '') || null}, ${String(formData.get('city') || '') || null},
+            ${String(formData.get('link') || '') || null}, 'web', ${saleIso},
+            ${sql.json(saleIso ? [{ name: 'Verkoop', start: saleIso }] : [])}, ${me.id})
+    on conflict (id) do nothing`
+  refresh(id)
+  redirect(`/c/${encodeURIComponent(id)}`)
+}
+
+export async function hideConcert(formData) {
+  await requireMember()
+  const id = String(formData.get('concert'))
+  await sql`update concerts set hidden = not hidden where id = ${id}`
+  refresh(id)
+}
+
+// Winter- of zomertijd voor een lokale datum in Amsterdam.
+function amsterdamOffset(local) {
+  const d = new Date(local + 'Z')
+  const name = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Amsterdam', timeZoneName: 'shortOffset' })
+    .formatToParts(d).find((p) => p.type === 'timeZoneName').value // "GMT+1"
+  const h = Number(name.replace('GMT', '') || 0)
+  return `${h >= 0 ? '+' : '-'}${String(Math.abs(h)).padStart(2, '0')}:00`
+}
