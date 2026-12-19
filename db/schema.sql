@@ -83,3 +83,11 @@ create table if not exists wa_messages (
   message     jsonb not null,
   created_at  timestamptz not null default now()
 );
+
+-- Pushmeldingen (web-app). Eén rij per toestel.
+create table if not exists push_subscriptions (
+  endpoint    text primary key,
+  member_id   int not null references members(id) on delete cascade,
+  keys        jsonb not null,
+  created_at  timestamptz not null default now()
+);

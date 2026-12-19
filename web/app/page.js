@@ -1,6 +1,7 @@
 import { sql } from '@/lib/db'
 import { requireMember } from '@/lib/auth'
 import { fmtDate, fmtDateTime, today } from '@/lib/format'
+import PushToggle from '@/components/PushToggle'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,7 @@ export default async function Home() {
     <>
       <h1>Hoi {me.name}</h1>
       <p className="mute">Concerten van de groep. Tik op een concert om aan te geven of je meegaat of kaarten hebt.</p>
+      <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} />
 
       <h2>Met de groep</h2>
       {group.length ? group.map((c) => <Card key={c.id} c={c} />) : <p className="mute small">Nog niemand heeft zich ergens voor aangemeld.</p>}

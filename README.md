@@ -9,6 +9,42 @@ Een meelezende helper voor de WhatsApp-groep waarin we elkaar op concerten wijze
 - **Reminder**: een week voor het concert staat in de groep wie er een kaartje heeft, en of er nog eentje over is.
 - **Link delen**: plakt iemand een link naar een concert in de groep, dan zet de bot het op de lijst en start een poll.
 
+## Web-app met pushmeldingen (zonder WhatsApp-bot)
+
+De BandjesApp werkt ook helemaal zonder bot, als app op je beginscherm met pushmeldingen:
+
+- **iPhone (iOS 16.4+)**: open de groepslink in Safari, tik op **Deel → Zet op beginscherm**, open de app vanaf het beginscherm en tik op **Zet aan** bij Meldingen.
+- **Android**: open de groepslink in Chrome, kies **App installeren** en zet de meldingen aan. Daar kun je ook links via **Delen → BandjesApp** toevoegen.
+
+Meldingen die je krijgt:
+
+| Wanneer | Wie |
+|---|---|
+| 7 dagen voor de (pre)sale | iedereen |
+| Ochtend van de verkoopdag | wie "mee" zei; wie kaarten kan halen krijgt een eigen bericht |
+| Iemand registreert kaartjes | wie meegaat of twijfelt, en voor wie ze zijn |
+| Kaartje over / overgenomen | iedereen / koper |
+| Een week voor het concert | wie gaat of een kaartje heeft (plus iedereen als er een kaartje over is) |
+| Iemand voegt een concert toe | iedereen |
+
+De dagelijkse meldingen komen van een Vercel Cron-job (`web/vercel.json`) die rond 09:00 Nederlandse tijd `/api/cron` aanroept. Op het gratis Hobby-plan draait die één keer per dag, met tot een uur speling.
+
+Instellen in Vercel (Settings → Environment Variables), daarna opnieuw deployen:
+
+```bash
+npx web-push generate-vapid-keys   # geeft VAPID_PUBLIC_KEY en VAPID_PRIVATE_KEY
+openssl rand -hex 16                # voor CRON_SECRET
+```
+
+| Variabele | Waarvoor |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | pushmeldingen |
+| `VAPID_SUBJECT` | `mailto:` met je e-mailadres (verplicht voor push) |
+| `CRON_SECRET` | beveiligt `/api/cron` |
+| `ANTHROPIC_API_KEY` (optioneel) | linkherkenning als een pagina geen gestructureerde data heeft |
+
+De tabel voor pushabonnementen wordt vanzelf aangemaakt.
+
 ## Hoe het in elkaar zit
 
 ```

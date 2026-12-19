@@ -36,3 +36,7 @@ details summary{cursor:pointer;font-weight:600;margin:20px 0 10px}
 ul.people.panel{padding:4px 16px}
 ul.people li{flex-wrap:wrap}
 ul.people li .btns{gap:12px;align-items:center}
+.top{padding-top:max(12px,env(safe-area-inset-top))}
+.push{margin-top:4px}
+.pushrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+button:disabled{opacity:.6}

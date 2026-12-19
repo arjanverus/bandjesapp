@@ -5,6 +5,9 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { sql } from '@/lib/db'
 import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts } from '@/lib/auth'
+import { push, concertUrl } from '@/lib/push'
+import { extractConcert } from '@/lib/extract'
+import { fmtDate } from '@/lib/format'
 
 const notify = (text) => sql`insert into outbox (text) values (${text})`
 const refresh = (id) => { revalidatePath('/'); if (id) revalidatePath(`/c/${id}`) }
@@ -54,8 +57,11 @@ export async function addTickets(formData) {
   }
   const names = holders.length ? (await sql`select name from members where id in ${sql(holders)} order by name`).map((m) => m.name) : []
   const total = holders.length + extra
-  await notify(`🎫 ${me.name} heeft ${total} kaart${total > 1 ? 'en' : ''} voor ${c.artist}` +
-    (names.length ? ` voor ${names.join(', ')}` : '') + (extra ? `${names.length ? ', plus' : ':'} ${extra} over` : '') + '.')
+  const line = `${me.name} heeft ${total} kaart${total > 1 ? 'en' : ''} voor ${c.artist}` +
+    (names.length ? ` voor ${names.join(', ')}` : '') + (extra ? `${names.length ? ', plus' : ':'} ${extra} over` : '') + '.'
+  await notify(`🎫 ${line}`)
+  const interested = await sql`select member_id from rsvps where concert_id = ${id} and status in ('mee','misschien')`
+  await push([...new Set([...holders, ...interested.map((r) => r.member_id)])], { title: `🎫 Kaartjes voor ${c.artist}`, body: line, url: concertUrl(id), tag: `tickets-${id}` }, { except: me.id })
   refresh(id)
 }
 
@@ -69,6 +75,7 @@ export async function markSpare(formData) {
     await sql`update rsvps set status = 'niet', can_buy = false, updated_at = now() where concert_id = ${t.concert_id} and member_id = ${me.id}`
   }
   await notify(`🔁 ${me.name} kan toch niet naar ${t.artist}. Er is een kaartje over, wie neemt het over?`)
+  await push('all', { title: `🔁 Kaartje over: ${t.artist}`, body: `${me.name} kan toch niet. Wie neemt het kaartje over?`, url: concertUrl(t.concert_id), tag: `spare-${t.concert_id}` }, { except: me.id })
   refresh(t.concert_id)
 }
 
@@ -82,6 +89,7 @@ export async function takeTicket(formData) {
             on conflict (concert_id, member_id) do update set status = 'mee', updated_at = now()`
   const [b] = await sql`select name from members where id = ${t.buyer_id}`
   await notify(`✅ ${me.name} neemt het kaartje voor ${t.artist} over. Regel het even met ${b.name}.`)
+  await push([t.buyer_id, ...(t.holder_id ? [t.holder_id] : [])], { title: `✅ Kaartje overgenomen`, body: `${me.name} neemt het kaartje voor ${t.artist} over. Regel het even samen.`, url: concertUrl(t.concert_id), tag: `take-${t.id}` }, { except: me.id })
   refresh(t.concert_id)
 }
 
@@ -108,6 +116,7 @@ export async function addConcert(formData) {
             ${String(formData.get('link') || '') || null}, 'web', ${saleIso},
             ${sql.json(saleIso ? [{ name: 'Verkoop', start: saleIso }] : [])}, ${me.id})
     on conflict (id) do nothing`
+  await announceNew(id, me)
   refresh(id)
   redirect(`/c/${encodeURIComponent(id)}`)
 }
@@ -126,4 +135,40 @@ function amsterdamOffset(local) {
     .formatToParts(d).find((p) => p.type === 'timeZoneName').value // "GMT+1"
   const h = Number(name.replace('GMT', '') || 0)
   return `${h >= 0 ? '+' : '-'}${String(Math.abs(h)).padStart(2, '0')}:00`
+}
+
+async function announceNew(id, me) {
+  const [c] = await sql`select * from concerts where id = ${id}`
+  if (!c || c.added_by !== me.id || c.announced_at) return
+  await sql`update concerts set announced_at = now() where id = ${id}`
+  await push('all', {
+    title: `🎸 ${me.name} zette ${c.artist} op de lijst`,
+    body: `${fmtDate(c.date)}${c.venue ? ' · ' + c.venue : ''}. Ga je mee?`,
+    url: concertUrl(id), tag: `new-${id}`
+  }, { except: me.id })
+}
+
+/** Link plakken (of delen naar de app): pagina lezen en concert toevoegen. */
+export async function addFromLink(prev, formData) {
+  const me = await requireMember()
+  const raw = String(formData.get('url') || '')
+  const url = (raw.match(/https?:\/\/[^\s<>"')]+/) || [])[0]
+  if (!url) return { error: 'Geen link gevonden.' }
+  const [known] = await sql`select id from concerts where link = ${url}`
+  if (known) redirect(`/c/${encodeURIComponent(known.id)}`)
+  let c = null
+  try {
+    c = await extractConcert(url)
+  } catch (e) {
+    return { error: `Kon de pagina niet openen (${e.message}). Vul het concert hieronder zelf in.`, url }
+  }
+  if (!c) return { error: 'Op die pagina vond ik geen concert met een datum. Vul het hieronder zelf in.', url }
+  const presales = c.sale_start ? [{ name: 'Verkoop', start: c.sale_start }] : []
+  await sql`
+    insert into concerts (id, artist, date, venue, city, link, price, source, sale_start, presales, added_by)
+    values (${c.id}, ${c.artist}, ${c.date}, ${c.venue}, ${c.city}, ${url}, ${c.price}, 'link', ${c.sale_start}, ${sql.json(presales)}, ${me.id})
+    on conflict (id) do nothing`
+  await announceNew(c.id, me)
+  refresh(c.id)
+  redirect(`/c/${encodeURIComponent(c.id)}`)
 }

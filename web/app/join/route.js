@@ -4,7 +4,10 @@ import { KEY_COOKIE, MEMBER_COOKIE, cookieOpts } from '@/lib/auth'
 
 export async function GET(req) {
   const url = new URL(req.url)
-  if (!process.env.GROUP_KEY || url.searchParams.get('k') !== process.env.GROUP_KEY) {
+  // Ook een geplakte volledige groepslink accepteren.
+  let k = (url.searchParams.get('k') || '').trim()
+  try { if (k.startsWith('http')) k = new URL(k).searchParams.get('k') || '' } catch {}
+  if (!process.env.GROUP_KEY || k !== process.env.GROUP_KEY) {
     return NextResponse.redirect(new URL('/geen-toegang', url))
   }
   const next = url.searchParams.get('next') || '/'
