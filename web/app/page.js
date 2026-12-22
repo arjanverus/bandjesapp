@@ -4,6 +4,7 @@ import { fmtDateTime, today } from '@/lib/format'
 import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
+import { allFavorites, fansOf } from '@/lib/favorites'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,6 +12,7 @@ const TZ = 'Europe/Amsterdam'
 const part = (d, o) => new Intl.DateTimeFormat('nl-NL', { ...o, timeZone: TZ }).format(new Date(d + 'T12:00:00Z'))
 
 function Ticket({ c }) {
+  const fans = c.fans || []
   const saleSoon = c.sale_start && new Date(c.sale_start) > new Date()
   const p = poster(c.artist)
   return (
@@ -26,6 +28,8 @@ function Ticket({ c }) {
         {c.why && !c.going_names.length && <span className="why" style={{ display: 'block' }}>{c.why}</span>}
         <span className="row">
           {c.my_status === 'mee' && <span className="chip hot">Jij gaat!</span>}
+          {c.my_fav && <span className="chip warn">⭐ Favoriet</span>}
+          {!c.my_fav && fans.length > 0 && <span className="chip">⭐ {fans.length === 1 ? fans[0] : `${fans.length} fans`}</span>}
           {c.my_ticket && <span className="chip ok">🎫 Kaartje</span>}
           {saleSoon && <span className="chip warn">Verkoop {fmtDateTime(c.sale_start)}</span>}
           {c.spare > 0 && <span className="chip warn">🔁 {c.spare} over</span>}
@@ -51,13 +55,21 @@ export default async function Home() {
     where not c.hidden and c.date >= ${today()}
     order by c.date`
 
+  const favs = await allFavorites()
+  for (const c of rows) {
+    const f = fansOf(c.artist, favs)
+    c.my_fav = f.some((x) => x.id === me.id)
+    c.fans = f.filter((x) => x.id !== me.id).map((x) => x.name)
+  }
+
   const now = new Date()
   const group = rows.filter((c) => c.going_names.length + c.maybe + c.tickets > 0)
   const mine = group.filter((c) => c.my_status === 'mee' || c.my_ticket)
   const next = mine[0] || group[0]
   const soon = rows.filter((c) => !group.includes(c) && c.sale_start && new Date(c.sale_start) > now)
     .sort((a, b) => new Date(a.sale_start) - new Date(b.sale_start))
-  const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c))
+  const favRows = rows.filter((c) => c.my_fav && !group.includes(c) && !soon.includes(c))
+  const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c) && !favRows.includes(c))
 
   return (
     <>
@@ -82,6 +94,13 @@ export default async function Home() {
 
       <h2>Binnenkort in de verkoop</h2>
       {soon.length ? soon.map((c) => <Ticket key={c.id} c={c} />) : <p className="empty">Geen verkoopstarts op de planning.</p>}
+
+      {favRows.length > 0 && (
+        <>
+          <h2>⭐ Van jouw favorieten</h2>
+          {favRows.map((c) => <Ticket key={c.id} c={c} />)}
+        </>
+      )}
 
       {rest.length > 0 && (
         <details>

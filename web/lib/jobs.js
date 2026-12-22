@@ -3,6 +3,7 @@
 import { sql } from './db'
 import { push, concertUrl } from './push'
 import { fmtDate, fmtDateTime } from './format'
+import { notifyFavorites } from './favorites'
 
 const ANNOUNCE_DAYS = Number(process.env.ANNOUNCE_DAYS || 7)
 const REMINDER_DAYS = Number(process.env.REMINDER_DAYS || 7)
@@ -101,5 +102,8 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
     await sql`update concerts set reminder_at = now() where id = ${c.id}`
     done.reminders++
   }
+  // 5. Nieuwe concerten van iemands favoriete artiest.
+  done.favorites = (await notifyFavorites()).sent
+
   return done
 }

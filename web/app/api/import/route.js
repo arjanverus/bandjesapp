@@ -1,6 +1,7 @@
 // POST de Concertradar-lijst (concerts.json) hierheen. Header: Authorization: Bearer <IMPORT_TOKEN>
 import { sql } from '@/lib/db'
 import { radarToConcerts } from '@/lib/radar'
+import { notifyFavorites } from '@/lib/favorites'
 
 export async function POST(req) {
   const auth = req.headers.get('authorization') || ''
@@ -23,5 +24,6 @@ export async function POST(req) {
       where concerts.source = 'concertradar'`
     n++
   }
-  return Response.json({ ok: true, imported: n })
+  const fav = await notifyFavorites().catch((e) => ({ error: e.message }))
+  return Response.json({ ok: true, imported: n, favorites: fav })
 }

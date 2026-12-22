@@ -3,7 +3,10 @@ import { sql } from '@/lib/db'
 import { requireMember } from '@/lib/auth'
 import { fmtDateTime } from '@/lib/format'
 import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
-import { Face } from '@/components/Faces'
+import { Suspense } from 'react'
+import Faces, { Face } from '@/components/Faces'
+import { allFavorites, fansOf } from '@/lib/favorites'
+import { setlistSearchUrl, latestSetlist } from '@/lib/setlist'
 import { setRsvp, addTickets, markSpare, takeTicket, removeTicket, hideConcert } from '../../actions'
 
 export const dynamic = 'force-dynamic'
@@ -27,6 +30,7 @@ export default async function Concert({ params }) {
     where t.concert_id = ${c.id} order by t.spare, lower(coalesce(h.name, ''))`
   const members = await sql`select id, name from members where not opted_out order by lower(name)`
 
+  const fans = fansOf(c.artist, await allFavorites())
   const mine = rsvps.find((r) => r.member_id === me.id)
   const holderIds = new Set(tickets.filter((t) => !t.spare).map((t) => t.holder_id))
   const interested = new Set(rsvps.filter((r) => r.status !== 'niet').map((r) => r.member_id))
@@ -56,6 +60,9 @@ export default async function Concert({ params }) {
       </section>
 
       {c.why && <p className="why-big">“{c.why}”</p>}
+      {fans.length > 0 && (
+        <p className="fans"><Faces names={fans.map((f) => f.name)} max={5} label={`⭐ Favoriet van ${fans.some((f) => f.id === me.id) ? (fans.length === 1 ? 'jou' : 'jou en ' + fans.filter((f) => f.id !== me.id).map((f) => f.name).join(', ')) : fans.map((f) => f.name).join(', ')}`} /></p>
+      )}
       {c.note && <p className="small mute">{c.note}</p>}
 
       <div className="actions">
@@ -65,6 +72,8 @@ export default async function Concert({ params }) {
           </a>
         )}
         <a className="btn ghost" href={spotifyUrl(c.artist)} target="_blank" rel="noreferrer">🎧 Alvast luisteren</a>
+        <a className="btn ghost" href={`/c/${encodeURIComponent(c.id)}/agenda.ics`}>📅 Zet in agenda</a>
+        <a className="btn ghost" href="#setlist">🎤 Wat spelen ze?</a>
       </div>
       {c.link && kind !== 'concert' && <p className="small mute" style={{ marginTop: -8 }}>Nog geen directe concertpagina: de link gaat naar {kind === 'zoek' ? 'de zoekresultaten op' : 'de agenda van'} {host}.</p>}
 
@@ -151,10 +160,36 @@ export default async function Concert({ params }) {
         </form>
       </details>
 
+      <h2 id="setlist">Wat spelen ze?</h2>
+      <Suspense fallback={<p className="small mute">Setlist ophalen…</p>}>
+        <Setlist artist={c.artist} />
+      </Suspense>
+
       <form action={hideConcert} style={{ marginTop: 32 }}>
         <input type="hidden" name="concert" value={c.id} />
         <button className="link">{c.hidden ? 'Weer tonen in de agenda' : 'Verberg dit concert voor de groep'}</button>
       </form>
     </>
+  )
+}
+
+async function Setlist({ artist }) {
+  const s = await latestSetlist(artist)
+  const all = <a href={setlistSearchUrl(artist)} target="_blank" rel="noreferrer">Alle setlists op setlist.fm ↗</a>
+  if (!s) return <p className="panel small">Bekijk wat {artist} de laatste tijd speelt: {all}</p>
+  const when = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(s.date + 'T12:00:00Z'))
+  return (
+    <div className="panel setlist">
+      <p className="small mute" style={{ marginTop: 0 }}>Laatste show: {when}, {s.venue}{s.city ? `, ${s.city}` : ''}</p>
+      <ol>
+        {s.songs.map((x, i) => (
+          <li key={i} className={x.encore && !s.songs[i - 1]?.encore ? 'encore' : ''}>
+            <a href={`https://open.spotify.com/search/${encodeURIComponent(artist + ' ' + x.name)}`} target="_blank" rel="noreferrer">{x.name}</a>
+            {x.cover && <span className="small mute"> ({x.cover} cover)</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="small" style={{ marginBottom: 0 }}><a href={s.url} target="_blank" rel="noreferrer">Bekijk op setlist.fm ↗</a> · {all}</p>
+    </div>
   )
 }

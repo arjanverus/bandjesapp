@@ -8,6 +8,7 @@ import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts } from '@/lib/a
 import { push, concertUrl } from '@/lib/push'
 import { extractConcert } from '@/lib/extract'
 import { fmtDate } from '@/lib/format'
+import { ensureFavorites, notifyFavorites, norm } from '@/lib/favorites'
 
 const notify = (text) => sql`insert into outbox (text) values (${text})`
 const refresh = (id) => { revalidatePath('/'); if (id) revalidatePath(`/c/${id}`) }
@@ -117,6 +118,7 @@ export async function addConcert(formData) {
             ${sql.json(saleIso ? [{ name: 'Verkoop', start: saleIso }] : [])}, ${me.id})
     on conflict (id) do nothing`
   await announceNew(id, me)
+  await notifyFavorites({ except: me.id }).catch(() => {})
   refresh(id)
   redirect(`/c/${encodeURIComponent(id)}`)
 }
@@ -169,6 +171,24 @@ export async function addFromLink(prev, formData) {
     values (${c.id}, ${c.artist}, ${c.date}, ${c.venue}, ${c.city}, ${url}, ${c.price}, 'link', ${c.sale_start}, ${sql.json(presales)}, ${me.id})
     on conflict (id) do nothing`
   await announceNew(c.id, me)
+  await notifyFavorites({ except: me.id }).catch(() => {})
   refresh(c.id)
   redirect(`/c/${encodeURIComponent(c.id)}`)
+}
+
+export async function addFavorite(formData) {
+  const me = await requireMember()
+  await ensureFavorites()
+  const names = String(formData.get('artist') || '').split(/[,\n]/).map((a) => a.trim().slice(0, 80)).filter((a) => norm(a).length > 1)
+  for (const a of names) {
+    await sql`insert into favorites (member_id, artist, norm) values (${me.id}, ${a}, ${norm(a)}) on conflict do nothing`
+  }
+  revalidatePath('/ik'); revalidatePath('/')
+}
+
+export async function removeFavorite(formData) {
+  const me = await requireMember()
+  await ensureFavorites()
+  await sql`delete from favorites where member_id = ${me.id} and norm = ${String(formData.get('norm'))}`
+  revalidatePath('/ik'); revalidatePath('/')
 }

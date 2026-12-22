@@ -95,3 +95,13 @@ create table if not exists push_subscriptions (
 
 -- Voor bestaande databases
 alter table concerts add column if not exists why text;
+
+-- Favoriete artiesten per lid (de app maakt dit ook zelf aan)
+create table if not exists favorites (
+  member_id int not null references members(id) on delete cascade,
+  artist text not null,
+  norm text not null,
+  created_at timestamptz not null default now(),
+  primary key (member_id, norm)
+);
+alter table concerts add column if not exists fav_checked_at timestamptz;

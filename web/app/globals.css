@@ -96,3 +96,16 @@ details[open] summary::before{content:"▾ "}
 .pushrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .empty{background:var(--card);border-radius:16px;padding:18px;color:var(--mute);font-size:15px}
 @media (prefers-reduced-motion:reduce){.ticket{transition:none}}
+
+/* Favorieten, setlist, Ik-pagina */
+.fans{margin:8px 0 0}
+.setlist ol{margin:0;padding-left:1.6em;columns:1}
+.setlist li{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.setlist li a{color:var(--ink);text-decoration:none}
+.setlist li.encore{margin-top:14px;border-top:1px dashed rgba(255,255,255,.25)}
+.setlist li.encore::before{content:'Toegift';display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--sun);margin:6px 0 2px -1.6em}
+.favs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.favs li{display:flex;align-items:center;gap:4px;background:rgba(255,61,127,.15);border:1px solid rgba(255,61,127,.35);border-radius:999px;padding:4px 4px 4px 12px;font-weight:600}
+.favs button{background:none;border:0;color:var(--mute);font-size:16px;padding:0 6px;cursor:pointer;box-shadow:none}
+.addfav{display:flex;gap:8px}
+.addfav input{flex:1}
