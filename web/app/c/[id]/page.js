@@ -1,12 +1,16 @@
 import { notFound } from 'next/navigation'
 import { sql } from '@/lib/db'
 import { requireMember } from '@/lib/auth'
-import { fmtDate, fmtDateTime } from '@/lib/format'
+import { fmtDateTime } from '@/lib/format'
+import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
+import { Face } from '@/components/Faces'
 import { setRsvp, addTickets, markSpare, takeTicket, removeTicket, hideConcert } from '../../actions'
 
 export const dynamic = 'force-dynamic'
 
-const LABEL = { mee: 'Gaat mee', misschien: 'Misschien', niet: 'Gaat niet' }
+const TZ = 'Europe/Amsterdam'
+const part = (d, o) => new Intl.DateTimeFormat('nl-NL', { ...o, timeZone: TZ }).format(new Date(d + 'T12:00:00Z'))
+const LABEL = { mee: 'Gaat mee', misschien: 'Misschien', niet: 'Kan niet' }
 
 export default async function Concert({ params }) {
   const me = await requireMember()
@@ -27,59 +31,99 @@ export default async function Concert({ params }) {
   const holderIds = new Set(tickets.filter((t) => !t.spare).map((t) => t.holder_id))
   const interested = new Set(rsvps.filter((r) => r.status !== 'niet').map((r) => r.member_id))
   const candidates = [...members].sort((a, b) => interested.has(b.id) - interested.has(a.id))
-  const presales = Array.isArray(c.presales) ? c.presales : []
+  const now = new Date()
+  const presales = (Array.isArray(c.presales) ? c.presales : []).filter((p) => p.start)
   const going = rsvps.filter((r) => r.status === 'mee')
   const withoutTicket = going.filter((r) => !holderIds.has(r.member_id))
+  const kind = linkKind(c.link)
+  let host = ''
+  try { host = c.link ? new URL(c.link).hostname.replace(/^www\./, '') : '' } catch {}
+  const past = c.date < new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)
 
   return (
     <>
-      <p className="small"><a href="/">← Alle concerten</a></p>
-      <h1>{c.artist}</h1>
-      <p className="mute">{fmtDate(c.date)}{c.venue ? ` · ${c.venue}` : ''}{c.city ? `, ${c.city}` : ''}{c.price ? ` · ${c.price}` : ''}</p>
-      {presales.map((p, i) => <p key={i} className="sale">🎟️ {p.name}: <strong>{fmtDateTime(p.start)}</strong>{p.end ? ` tot ${fmtDateTime(p.end)}` : ''}</p>)}
+      <section className="poster hero" style={poster(c.artist)}>
+        <a className="back" href="/">← Agenda</a>
+        <div>
+          {!past && <span className="chip" style={{ background: 'rgba(0,0,0,.45)' }}>⏳ {countdown(c.date)}</span>}
+          <div className="name" style={{ marginTop: 10, ...nameSize(c.artist, 96) }}>{c.artist}</div>
+          <div className="datebox">
+            <span className="big">{part(c.date, { day: 'numeric' })}</span>
+            <span className="sub">{part(c.date, { weekday: 'long' })}<br />{part(c.date, { month: 'long', year: 'numeric' })}</span>
+            <span className="sub">📍 {c.venue || 'Locatie volgt'}<br /><span style={{ fontWeight: 500 }}>{c.city}</span></span>
+          </div>
+        </div>
+      </section>
+
+      {c.why && <p className="why-big">“{c.why}”</p>}
       {c.note && <p className="small mute">{c.note}</p>}
-      {c.link && <p><a className="btn primary" href={c.link} target="_blank" rel="noreferrer">Naar de kaartverkoop</a></p>}
+
+      <div className="actions">
+        {c.link && (
+          <a className="btn primary" href={c.link} target="_blank" rel="noreferrer">
+            {kind === 'concert' ? '🎟️ Info & kaarten' : kind === 'zoek' ? '🔎 Zoek kaarten' : '🗓️ Zaalagenda'}
+          </a>
+        )}
+        <a className="btn ghost" href={spotifyUrl(c.artist)} target="_blank" rel="noreferrer">🎧 Alvast luisteren</a>
+      </div>
+      {c.link && kind !== 'concert' && <p className="small mute" style={{ marginTop: -8 }}>Nog geen directe concertpagina: de link gaat naar {kind === 'zoek' ? 'de zoekresultaten op' : 'de agenda van'} {host}.</p>}
+
+      {(presales.length > 0 || c.price) && (
+        <div className="sales">
+          {presales.map((p, i) => {
+            const live = new Date(p.start) <= now && (!p.end || new Date(p.end) > now)
+            const done = p.end ? new Date(p.end) <= now : false
+            return (
+              <div className="s" key={i} style={done ? { opacity: .5 } : null}>
+                <span>{p.name}</span>
+                <span className={live ? 'live' : ''}>{live ? '🔴 Nu bezig' : fmtDateTime(p.start)}</span>
+              </div>
+            )
+          })}
+          {c.price && <div className="s"><span>Prijs</span><span>{c.price}</span></div>}
+        </div>
+      )}
 
       <section className="panel">
-        <h2 style={{ marginTop: 0 }}>Ga je mee?</h2>
+        <h2 style={{ marginTop: 0 }}>Ben jij erbij?</h2>
         <form action={setRsvp}>
           <input type="hidden" name="concert" value={c.id} />
-          <label className="check"><input type="checkbox" name="can_buy" defaultChecked={mine?.can_buy} /> Ik kan kaarten halen als de verkoop start</label>
-          <div className="btns">
-            {['mee', 'misschien', 'niet'].map((s) => (
-              <button key={s} name="status" value={s} className={mine?.status === s ? 'on' : ''}>{s === 'mee' ? 'Ik ga mee' : s === 'misschien' ? 'Misschien' : 'Ik ga niet'}</button>
-            ))}
+          <div className="choice">
+            <button name="status" value="mee" className={mine?.status === 'mee' ? 'on' : ''}><span>🤘</span>Ik ga!</button>
+            <button name="status" value="misschien" className={mine?.status === 'misschien' ? 'on' : ''}><span>🤔</span>Misschien</button>
+            <button name="status" value="niet" className={mine?.status === 'niet' ? 'on' : ''}><span>😢</span>Kan niet</button>
           </div>
+          <label className="check"><input type="checkbox" name="can_buy" defaultChecked={mine?.can_buy} /> Ik kan kaarten halen als de verkoop start</label>
         </form>
       </section>
 
-      <h2>Wie gaan er ({going.length})</h2>
+      <h2>De crew ({going.length})</h2>
       {rsvps.length ? (
         <ul className="people panel">
           {rsvps.map((r) => (
-            <li key={r.member_id}>
-              <span>{r.name}{r.can_buy ? ' · kan kaarten halen' : ''}</span>
-              <span className="mute small">{holderIds.has(r.member_id) ? '🎫 heeft kaartje' : LABEL[r.status]}</span>
+            <li key={r.member_id} style={r.status === 'niet' ? { opacity: .55 } : null}>
+              <span className="who"><Face name={r.name} />{r.name}</span>
+              <span className="small mute">{holderIds.has(r.member_id) ? '🎫 heeft kaartje' : r.can_buy && r.status !== 'niet' ? '🛒 haalt kaarten' : LABEL[r.status]}</span>
             </li>
           ))}
         </ul>
-      ) : <p className="mute small">Nog niemand.</p>}
+      ) : <p className="empty">Nog niemand. Wees de eerste! 🤘</p>}
 
       <h2>Kaartjes ({tickets.length})</h2>
       {tickets.length > 0 && (
         <ul className="people panel">
           {tickets.map((t) => (
             <li key={t.id}>
-              <span>
-                {t.spare ? <strong>Kaartje over</strong> : t.holder_name}
-                <span className="mute small"> · gekocht door {t.buyer_name}</span>
+              <span className="who">
+                {t.spare ? <><span className="face" style={{ background: 'var(--sun)' }}>🔁</span>Kaartje over!</> : <><Face name={t.holder_name} />{t.holder_name}</>}
+                <span className="small mute" style={{ fontWeight: 400 }}>via {t.buyer_name}</span>
               </span>
               <span className="btns">
                 {!t.spare && (t.holder_id === me.id || t.buyer_id === me.id) && (
                   <form action={markSpare}><input type="hidden" name="ticket" value={t.id} /><button className="link">Kan niet, zet over</button></form>
                 )}
                 {t.spare && !holderIds.has(me.id) && (
-                  <form action={takeTicket}><input type="hidden" name="ticket" value={t.id} /><button className="primary">Ik neem het</button></form>
+                  <form action={takeTicket}><input type="hidden" name="ticket" value={t.id} /><button className="primary">Ik neem het!</button></form>
                 )}
                 {t.buyer_id === me.id && (
                   <form action={removeTicket}><input type="hidden" name="ticket" value={t.id} /><button className="link">Verwijder</button></form>
@@ -92,24 +136,24 @@ export default async function Concert({ params }) {
       {withoutTicket.length > 0 && <p className="small mute">Gaan mee maar hebben nog geen kaartje: {withoutTicket.map((r) => r.name).join(', ')}</p>}
 
       <details open={tickets.length === 0 && going.length > 0}>
-        <summary>Ik heb kaarten gekocht</summary>
+        <summary>Ik heb kaarten gekocht 🎉</summary>
         <form action={addTickets} className="panel">
           <input type="hidden" name="concert" value={c.id} />
-          <p className="small mute" style={{ marginTop: 0 }}>Voor wie zijn ze? De groep krijgt een berichtje.</p>
+          <p className="small mute" style={{ marginTop: 0 }}>Voor wie zijn ze? De groep krijgt een melding.</p>
           {candidates.map((m) => (
             <label key={m.id} className="check">
               <input type="checkbox" name="holder" value={m.id} defaultChecked={m.id === me.id && !holderIds.has(me.id)} disabled={holderIds.has(m.id)} />
-              {m.name}{holderIds.has(m.id) ? ' (heeft er al een)' : interested.has(m.id) ? ' · wil mee' : ''}
+              <Face name={m.name} /> {m.name}{holderIds.has(m.id) ? ' (heeft er al een)' : interested.has(m.id) ? ' · wil mee' : ''}
             </label>
           ))}
-          <label className="field" style={{ maxWidth: 220 }}>Extra kaartjes voor nog niemand<input type="number" name="extra" min="0" max="10" defaultValue="0" /></label>
-          <p><button className="primary" type="submit">Opslaan</button></p>
+          <label className="field" style={{ maxWidth: 240 }}>Extra kaartjes voor nog niemand<input type="number" name="extra" min="0" max="10" defaultValue="0" /></label>
+          <p style={{ marginBottom: 0 }}><button className="primary" type="submit">Opslaan</button></p>
         </form>
       </details>
 
       <form action={hideConcert} style={{ marginTop: 32 }}>
         <input type="hidden" name="concert" value={c.id} />
-        <button className="link">{c.hidden ? 'Weer tonen in de lijst' : 'Verberg dit concert voor de groep'}</button>
+        <button className="link">{c.hidden ? 'Weer tonen in de agenda' : 'Verberg dit concert voor de groep'}</button>
       </form>
     </>
   )

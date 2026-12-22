@@ -1,26 +1,37 @@
 import { sql } from '@/lib/db'
 import { requireMember } from '@/lib/auth'
-import { fmtDate, fmtDateTime, today } from '@/lib/format'
+import { fmtDateTime, today } from '@/lib/format'
+import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
+import Faces from '@/components/Faces'
 
 export const dynamic = 'force-dynamic'
 
-const STATUS = { mee: 'Jij gaat mee', misschien: 'Jij: misschien', niet: 'Jij gaat niet' }
+const TZ = 'Europe/Amsterdam'
+const part = (d, o) => new Intl.DateTimeFormat('nl-NL', { ...o, timeZone: TZ }).format(new Date(d + 'T12:00:00Z'))
 
-function Card({ c }) {
+function Ticket({ c }) {
   const saleSoon = c.sale_start && new Date(c.sale_start) > new Date()
+  const p = poster(c.artist)
   return (
-    <a className="card" href={`/c/${encodeURIComponent(c.id)}`}>
-      <div className="a">{c.artist}</div>
-      <div className="mute small">{fmtDate(c.date)}{c.venue ? ` · ${c.venue}` : ''}{c.city && c.city !== 'Amsterdam' ? `, ${c.city}` : ''}</div>
-      <div className="row">
-        {saleSoon && <span className="chip warn">Verkoop {fmtDateTime(c.sale_start)}</span>}
-        {c.going > 0 && <span className="chip">{c.going} mee</span>}
-        {c.maybe > 0 && <span className="chip">{c.maybe} misschien</span>}
-        {c.tickets > 0 && <span className="chip">{c.tickets} kaart{c.tickets > 1 ? 'en' : ''}</span>}
-        {c.spare > 0 && <span className="chip warn">{c.spare} over</span>}
-        {c.my_status && <span className="chip me">{STATUS[c.my_status]}</span>}
-      </div>
+    <a className="ticket" href={`/c/${encodeURIComponent(c.id)}`}>
+      <span className="stub" style={p}>
+        <span className="w">{part(c.date, { weekday: 'short' })}</span>
+        <span className="d">{part(c.date, { day: 'numeric' })}</span>
+        <span className="m">{part(c.date, { month: 'short' }).replace('.', '')}</span>
+      </span>
+      <span className="body">
+        <span className="a">{c.artist}</span>
+        <span className="v" style={{ display: 'block' }}>{c.venue}{c.city && c.city !== 'Amsterdam' ? `, ${c.city}` : ''}</span>
+        {c.why && !c.going_names.length && <span className="why" style={{ display: 'block' }}>{c.why}</span>}
+        <span className="row">
+          {c.my_status === 'mee' && <span className="chip hot">Jij gaat!</span>}
+          {c.my_ticket && <span className="chip ok">🎫 Kaartje</span>}
+          {saleSoon && <span className="chip warn">Verkoop {fmtDateTime(c.sale_start)}</span>}
+          {c.spare > 0 && <span className="chip warn">🔁 {c.spare} over</span>}
+        </span>
+        {c.going_names.length > 0 && <span className="row"><Faces names={c.going_names} label={`${c.going_names.length} gaan`} max={4} /></span>}
+      </span>
     </a>
   )
 }
@@ -29,37 +40,53 @@ export default async function Home() {
   const me = await requireMember()
   const rows = await sql`
     select c.*,
-      (select count(*)::int from rsvps r where r.concert_id = c.id and r.status = 'mee') as going,
+      coalesce((select array_agg(m.name order by r.updated_at) from rsvps r join members m on m.id = r.member_id
+                where r.concert_id = c.id and r.status = 'mee'), '{}') as going_names,
       (select count(*)::int from rsvps r where r.concert_id = c.id and r.status = 'misschien') as maybe,
       (select count(*)::int from tickets t where t.concert_id = c.id) as tickets,
       (select count(*)::int from tickets t where t.concert_id = c.id and t.spare) as spare,
+      exists (select 1 from tickets t where t.concert_id = c.id and t.holder_id = ${me.id} and not t.spare) as my_ticket,
       (select status from rsvps r where r.concert_id = c.id and r.member_id = ${me.id}) as my_status
     from concerts c
     where not c.hidden and c.date >= ${today()}
     order by c.date`
 
   const now = new Date()
-  const group = rows.filter((c) => c.going + c.maybe + c.tickets > 0)
+  const group = rows.filter((c) => c.going_names.length + c.maybe + c.tickets > 0)
+  const mine = group.filter((c) => c.my_status === 'mee' || c.my_ticket)
+  const next = mine[0] || group[0]
   const soon = rows.filter((c) => !group.includes(c) && c.sale_start && new Date(c.sale_start) > now)
     .sort((a, b) => new Date(a.sale_start) - new Date(b.sale_start))
   const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c))
 
   return (
     <>
-      <h1>Hoi {me.name}</h1>
-      <p className="mute">Concerten van de groep. Tik op een concert om aan te geven of je meegaat of kaarten hebt.</p>
+      <p className="kicker">Hoi {me.name} 👋</p>
+      <h1>Waar gaan we heen?</h1>
       <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} />
 
+      {next && (
+        <a className="poster feature" href={`/c/${encodeURIComponent(next.id)}`} style={poster(next.artist)}>
+          <span className="count">⏳ {countdown(next.date)}</span>
+          <span className="kicker" style={{ color: '#fff' }}>{mine.includes(next) ? 'Jouw eerstvolgende' : 'Eerstvolgende met de groep'}</span>
+          <span className="name" style={nameSize(next.artist, 72)}>{next.artist}</span>
+          <span className="meta">{part(next.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {next.venue}</span>
+          <span className="row"><Faces names={next.going_names} label={next.going_names.length ? `${next.going_names.length} gaan er` : ''} /></span>
+        </a>
+      )}
+
       <h2>Met de groep</h2>
-      {group.length ? group.map((c) => <Card key={c.id} c={c} />) : <p className="mute small">Nog niemand heeft zich ergens voor aangemeld.</p>}
+      {group.filter((c) => c !== next).length
+        ? group.filter((c) => c !== next).map((c) => <Ticket key={c.id} c={c} />)
+        : <p className="empty">Nog geen andere plannen. Zie je hieronder iets leuks? Tik erop en zeg dat je gaat!</p>}
 
       <h2>Binnenkort in de verkoop</h2>
-      {soon.length ? soon.map((c) => <Card key={c.id} c={c} />) : <p className="mute small">Geen verkoopstarts op de planning.</p>}
+      {soon.length ? soon.map((c) => <Ticket key={c.id} c={c} />) : <p className="empty">Geen verkoopstarts op de planning.</p>}
 
       {rest.length > 0 && (
         <details>
           <summary>Meer concerten ({rest.length})</summary>
-          {rest.map((c) => <Card key={c.id} c={c} />)}
+          {rest.map((c) => <Ticket key={c.id} c={c} />)}
         </details>
       )}
     </>

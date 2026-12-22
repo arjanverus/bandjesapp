@@ -18,6 +18,7 @@ create table if not exists concerts (
   link          text,
   price         text,
   note          text,
+  why           text,                   -- waarom leuk (uit de Concertradar)
   source        text,                   -- 'concertradar' | 'link' | 'web'
   sale_start    timestamptz,            -- eerste (pre)sale
   presales      jsonb not null default '[]',
@@ -91,3 +92,6 @@ create table if not exists push_subscriptions (
   keys        jsonb not null,
   created_at  timestamptz not null default now()
 );
+
+-- Voor bestaande databases
+alter table concerts add column if not exists why text;

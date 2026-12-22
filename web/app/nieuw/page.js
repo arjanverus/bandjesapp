@@ -12,6 +12,7 @@ export default async function Nieuw({ searchParams }) {
   const initial = (shared.match(/https?:\/\/[^\s<>"')]+/) || [])[0] || ''
   return (
     <>
+      <p className="kicker">Zin in iets nieuws?</p>
       <h1>Concert toevoegen</h1>
       <p className="mute">Plak een link, dan zoekt de BandjesApp zelf artiest, datum, zaal en verkoopstart op. De groep krijgt een melding.</p>
       <LinkForm initial={initial} />

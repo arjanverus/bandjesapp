@@ -11,6 +11,7 @@ export default async function Wie({ searchParams }) {
   const members = await sql`select id, name from members where not opted_out order by lower(name)`
   return (
     <>
+      <p className="kicker">Welkom bij de BandjesApp 🎸</p>
       <h1>Wie ben jij?</h1>
       <p className="mute">Zo weet de BandjesApp wie er mee wil. Je kiest dit één keer per telefoon.</p>
       <form action={chooseMember} className="panel">

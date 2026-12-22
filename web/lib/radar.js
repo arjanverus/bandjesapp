@@ -19,7 +19,7 @@ export function radarToConcerts(list) {
     else if (r.presale && !presales.some((p) => p.start === r.presale)) presales.push({ name: 'Algemene verkoop', start: r.presale })
     out.push({
       id: r.id, artist: r.artist, date: r.date, venue: r.venue || null, city: r.city || null,
-      link: r.link || null, price: r.price || null, note: r.note || null, sale_start, presales
+      link: r.link || null, price: r.price || null, note: r.note || null, why: r.why || null, sale_start, presales
     })
   }
   return out

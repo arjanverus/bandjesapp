@@ -10,14 +10,15 @@ export async function POST(req) {
   let body
   try { body = await req.json() } catch { return Response.json({ error: 'geen geldige JSON' }, { status: 400 }) }
   const rows = radarToConcerts(Array.isArray(body) ? body : body?.concerts)
+  await sql`alter table concerts add column if not exists why text`
   let n = 0
   for (const c of rows) {
     await sql`
-      insert into concerts (id, artist, date, venue, city, link, price, note, source, sale_start, presales)
-      values (${c.id}, ${c.artist}, ${c.date}, ${c.venue}, ${c.city}, ${c.link}, ${c.price}, ${c.note}, 'concertradar', ${c.sale_start}, ${sql.json(c.presales)})
+      insert into concerts (id, artist, date, venue, city, link, price, note, why, source, sale_start, presales)
+      values (${c.id}, ${c.artist}, ${c.date}, ${c.venue}, ${c.city}, ${c.link}, ${c.price}, ${c.note}, ${c.why}, 'concertradar', ${c.sale_start}, ${sql.json(c.presales)})
       on conflict (id) do update set
         artist = excluded.artist, date = excluded.date, venue = excluded.venue, city = excluded.city,
-        link = excluded.link, price = excluded.price, note = excluded.note,
+        link = excluded.link, price = excluded.price, note = excluded.note, why = excluded.why,
         sale_start = excluded.sale_start, presales = excluded.presales, updated_at = now()
       where concerts.source = 'concertradar'`
     n++
