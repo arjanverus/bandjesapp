@@ -23,7 +23,7 @@ h2{font-family:var(--display);font-weight:400;font-size:24px;letter-spacing:.03e
 .poster .name{font-family:var(--display);text-transform:uppercase;line-height:.92;letter-spacing:.01em;overflow-wrap:normal}
 
 /* Uitgelicht: eerstvolgende concert met de groep */
-.feature{display:block;text-decoration:none;min-height:300px;padding:20px;margin:16px 0 8px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 20px 50px -20px var(--pa)}
+.feature{display:block;text-decoration:none;min-height:300px;padding:64px 20px 20px;margin:16px 0 8px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 20px 50px -20px var(--pa)}
 .feature .count{position:absolute;top:16px;left:16px;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px}
 .feature .name{font-size:clamp(44px,14vw,72px)}
 .feature .meta{font-weight:600;margin-top:6px}
@@ -109,3 +109,7 @@ details[open] summary::before{content:"▾ "}
 .favs button{background:none;border:0;color:var(--mute);font-size:16px;padding:0 6px;cursor:pointer;box-shadow:none}
 .addfav{display:flex;gap:8px}
 .addfav input{flex:1}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:14px;border-top:1px solid rgba(255,255,255,.07)}
+.steps li:first-child{border-top:0}
+.steps .ico{flex:none;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.08);display:grid;place-items:center}

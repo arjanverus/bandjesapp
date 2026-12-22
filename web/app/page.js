@@ -81,7 +81,7 @@ export default async function Home() {
         <a className="poster feature" href={`/c/${encodeURIComponent(next.id)}`} style={poster(next.artist)}>
           <span className="count">⏳ {countdown(next.date)}</span>
           <span className="kicker" style={{ color: '#fff' }}>{mine.includes(next) ? 'Jouw eerstvolgende' : 'Eerstvolgende met de groep'}</span>
-          <span className="name" style={nameSize(next.artist, 72)}>{next.artist}</span>
+          <span className="name" style={nameSize(next.artist, 60)}>{next.artist}</span>
           <span className="meta">{part(next.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {next.venue}</span>
           <span className="row"><Faces names={next.going_names} label={next.going_names.length ? `${next.going_names.length} gaan er` : ''} /></span>
         </a>

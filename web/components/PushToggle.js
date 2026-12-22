@@ -88,8 +88,13 @@ export default function PushToggle({ vapidKey }) {
     <section className="panel push">
       {state === 'ios-installeren' && (
         <>
-          <strong>Meldingen op je iPhone?</strong>
-          <p className="small" style={{ margin: '6px 0 0' }}>Tik in Safari op <b>Deel</b> (vierkantje met pijl) en kies <b>Zet op beginscherm</b>. Open de BandjesApp daarna vanaf je beginscherm en zet hier de meldingen aan.</p>
+          <strong>📲 Zet de BandjesApp op je beginscherm</strong>
+          <p className="small mute" style={{ margin: '4px 0 10px' }}>Dan opent hij als een echte app en krijg je meldingen. Duurt 10 seconden:</p>
+          <ol className="steps">
+            <li><span className="ico">⬆️</span><span>Tik onderin Safari op <b>Deel</b> <span className="mute">(zie je die niet: eerst op <b>•••</b>)</span></span></li>
+            <li><span className="ico">➕</span><span>Kies <b>Zet op beginscherm</b> en tik op <b>Voeg toe</b></span></li>
+            <li><span className="ico">🔔</span><span>Open de BandjesApp vanaf je beginscherm en tik hier op <b>Zet aan</b></span></li>
+          </ol>
         </>
       )}
       {state === 'niet-ondersteund' && <p className="small mute" style={{ margin: 0 }}>Deze browser ondersteunt geen meldingen.</p>}
