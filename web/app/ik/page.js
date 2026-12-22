@@ -1,6 +1,6 @@
 import { headers } from 'next/headers'
 import { sql } from '@/lib/db'
-import { requireMember } from '@/lib/auth'
+import { requireMember, memberToken } from '@/lib/auth'
 import { fmtDate, today } from '@/lib/format'
 import { ensureFavorites, matches, norm } from '@/lib/favorites'
 import { feedToken } from '@/lib/ics'
@@ -83,7 +83,14 @@ export default async function Ik() {
         <p className="small mute" style={{ marginBottom: 0 }}>Werkt het niet? Kopieer deze link en voeg hem toe als agenda-abonnement: <span style={{ wordBreak: 'break-all' }}>https://{feed}</span></p>
       </section>
 
-      <p style={{ marginTop: 32 }}><a href="/wie">Ben je iemand anders? Wissel van naam</a></p>
+      <h2>Nieuwe telefoon? 🔑</h2>
+      <section className="panel">
+        <p style={{ marginTop: 0 }}>Met je persoonlijke link kom je op een andere telefoon direct binnen als {me.name}. Bewaar hem goed en deel hem met niemand.</p>
+        <details>
+          <summary>Toon mijn persoonlijke link</summary>
+          <p className="small" style={{ wordBreak: 'break-all', userSelect: 'all' }}>https://{host}/join?k={encodeURIComponent(process.env.GROUP_KEY || '')}&amp;m={memberToken(me)}</p>
+        </details>
+      </section>
     </>
   )
 }

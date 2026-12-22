@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { sql } from '@/lib/db'
-import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts } from '@/lib/auth'
+import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts, ensureMemberAuth, newSecret, memberToken, nameKey } from '@/lib/auth'
 import { push, concertUrl } from '@/lib/push'
 import { extractConcert } from '@/lib/extract'
 import { fmtDate } from '@/lib/format'
@@ -13,17 +13,28 @@ import { ensureFavorites, notifyFavorites, norm } from '@/lib/favorites'
 const notify = (text) => sql`insert into outbox (text) values (${text})`
 const refresh = (id) => { revalidatePath('/'); if (id) revalidatePath(`/c/${id}`) }
 
-export async function chooseMember(formData) {
+export async function chooseMember(prev, formData) {
   await requireAccess()
-  let id = Number(formData.get('member'))
-  const name = String(formData.get('name') || '').trim().slice(0, 40)
-  if (!id && name) {
-    const [m] = await sql`insert into members (name) values (${name}) returning id`
-    id = m.id
+  await ensureMemberAuth()
+  const name = String(formData.get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  if (nameKey(name).length < 2) return { error: 'Vul je naam in.' }
+  const all = await sql`select id, name, claimed_at from members`
+  const same = all.find((m) => nameKey(m.name) === nameKey(name))
+  if (same?.claimed_at) {
+    return { error: `De naam "${same.name}" is al in gebruik. Ben jij dat op een nieuwe telefoon? Open dan je persoonlijke link (vraag die aan de beheerder). Ben je iemand anders, kies dan een andere naam, bijvoorbeeld met de eerste letter van je achternaam erbij.` }
   }
-  if (!id) redirect('/wie')
-  ;(await cookies()).set(MEMBER_COOKIE, String(id), cookieOpts)
-  redirect(String(formData.get('next') || '/'))
+  const secret = newSecret()
+  let m
+  if (same) {
+    // Naam stond er al (vooraf ingevuld of via de bot), maar nog niemand heeft hem geclaimd.
+    ;[m] = await sql`update members set secret = ${secret}, claimed_at = now() where id = ${same.id} and claimed_at is null returning *`
+    if (!m) return { error: 'Deze naam is net door iemand anders gekozen. Probeer het nog eens.' }
+  } else {
+    ;[m] = await sql`insert into members (name, secret, claimed_at) values (${name}, ${secret}, now()) returning *`
+  }
+  ;(await cookies()).set(MEMBER_COOKIE, memberToken(m), cookieOpts)
+  const next = String(formData.get('next') || '/')
+  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/')
 }
 
 export async function setRsvp(formData) {

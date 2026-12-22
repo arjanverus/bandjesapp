@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { randomBytes } from 'node:crypto'
 import { sql } from './db'
 
 export const KEY_COOKIE = 'bandjes_key'
@@ -12,13 +13,35 @@ export async function requireAccess() {
   if (!process.env.GROUP_KEY || jar.get(KEY_COOKIE)?.value !== process.env.GROUP_KEY) redirect('/geen-toegang')
 }
 
-export async function currentMember() {
-  const jar = await cookies()
-  const id = Number(jar.get(MEMBER_COOKIE)?.value)
-  if (!id) return null
-  const [m] = await sql`select * from members where id = ${id}`
+let authReady = false
+/** Elk lid krijgt een geheim; de cookie is "<id>.<geheim>", zodat niemand zomaar van naam kan wisselen. */
+export async function ensureMemberAuth() {
+  if (authReady) return
+  await sql`alter table members add column if not exists secret text`
+  await sql`alter table members add column if not exists claimed_at timestamptz`
+  authReady = true
+}
+
+export const newSecret = () => randomBytes(18).toString('base64url')
+export const memberToken = (m) => `${m.id}.${m.secret}`
+
+/** Lid bij een token "<id>.<geheim>", of null. */
+export async function memberFromToken(token) {
+  const [idStr, secret] = String(token || '').split('.')
+  const id = Number(idStr)
+  if (!id || !secret) return null
+  await ensureMemberAuth()
+  const [m] = await sql`select * from members where id = ${id} and secret = ${secret} and claimed_at is not null`
   return m ?? null
 }
+
+export async function currentMember() {
+  const jar = await cookies()
+  return memberFromToken(jar.get(MEMBER_COOKIE)?.value)
+}
+
+/** Naam vergelijken zonder hoofdletters, spaties en accenten. */
+export const nameKey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
 
 export async function requireMember() {
   await requireAccess()

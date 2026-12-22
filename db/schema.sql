@@ -105,3 +105,7 @@ create table if not exists favorites (
   primary key (member_id, norm)
 );
 alter table concerts add column if not exists fav_checked_at timestamptz;
+
+-- Inloggen per lid: geheim in de cookie, naam is uniek zodra iemand hem claimt (de app maakt dit ook zelf aan)
+alter table members add column if not exists secret text;
+alter table members add column if not exists claimed_at timestamptz;
