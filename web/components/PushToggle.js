@@ -12,6 +12,23 @@ function b64ToUint8(b64) {
 export default function PushToggle({ vapidKey }) {
   const [state, setState] = useState('laden') // laden | ios-installeren | niet-ondersteund | uit | aan | geweigerd | bezig
   const [msg, setMsg] = useState('')
+  const [os, setOs] = useState('') // ios | android | anders
+  const [installEvt, setInstallEvt] = useState(null)
+
+  useEffect(() => {
+    const ua = navigator.userAgent
+    setOs(/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'anders')
+    // Android/Chrome: eigen "installeer"-knop i.p.v. de browserbalk.
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e) }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
+  }, [])
+
+  async function install() {
+    installEvt.prompt()
+    await installEvt.userChoice.catch(() => {})
+    setInstallEvt(null)
+  }
 
   useEffect(() => {
     (async () => {
@@ -76,10 +93,16 @@ export default function PushToggle({ vapidKey }) {
         </>
       )}
       {state === 'niet-ondersteund' && <p className="small mute" style={{ margin: 0 }}>Deze browser ondersteunt geen meldingen.</p>}
-      {state === 'geweigerd' && <p className="small" style={{ margin: 0 }}>Meldingen staan uit voor de BandjesApp. Zet ze aan in <b>Instellingen → Meldingen → BandjesApp</b>.</p>}
+      {state === 'geweigerd' && (
+        <p className="small" style={{ margin: 0 }}>Meldingen staan uit voor de BandjesApp. {os === 'ios'
+          ? <>Zet ze aan in <b>Instellingen → Meldingen → BandjesApp</b>.</>
+          : os === 'android'
+            ? <>Tik in Chrome op het slotje (of de schuifjes) links van het adres → <b>Machtigingen</b> → <b>Meldingen</b> aan. Heb je de app geïnstalleerd: houd het icoon ingedrukt → <b>App-info</b> → <b>Meldingen</b>.</>
+            : <>Zet ze aan via het slotje links van het adres in je browser.</>}</p>
+      )}
       {(state === 'uit' || state === 'bezig') && (
         <div className="pushrow">
-          <span><strong>Meldingen</strong><br /><span className="small mute">Presales, verkoopdag, kaartjes en reminders</span></span>
+          <span><strong>Meldingen{os === 'android' ? ' op je telefoon' : ''}</strong><br /><span className="small mute">Presales, verkoopdag, kaartjes en reminders</span></span>
           <button className="primary" onClick={enable} disabled={state === 'bezig'}>{state === 'bezig' ? 'Even wachten…' : 'Zet aan'}</button>
         </div>
       )}
@@ -87,6 +110,12 @@ export default function PushToggle({ vapidKey }) {
         <div className="pushrow">
           <span><strong>🔔 Meldingen staan aan</strong></span>
           <span className="btns"><button className="link" onClick={test}>Test</button><button className="link" onClick={disable}>Zet uit</button></span>
+        </div>
+      )}
+      {installEvt && (
+        <div className="pushrow" style={{ marginTop: 10 }}>
+          <span className="small">📲 Zet de BandjesApp op je beginscherm, dan opent hij als een echte app.</span>
+          <button className="link" onClick={install}>Installeer</button>
         </div>
       )}
       {msg && <p className="small mute" style={{ margin: '8px 0 0' }}>{msg}</p>}
