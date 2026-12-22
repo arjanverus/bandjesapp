@@ -191,7 +191,11 @@ export async function addFavorite(formData) {
   const me = await requireMember()
   await ensureFavorites()
   const names = String(formData.get('artist') || '').split(/[,\n]/).map((a) => a.trim().slice(0, 80)).filter((a) => norm(a).length > 1)
-  for (const a of names) {
+  // Bekende schrijfwijze overnemen (uit favorieten van anderen of de agenda), zodat "nick cave" en "Nick Cave" één artiest zijn.
+  const known = new Map()
+  for (const r of await sql`select artist from concerts union all select artist from favorites`) if (!known.has(norm(r.artist))) known.set(norm(r.artist), r.artist)
+  for (const raw of names) {
+    const a = known.get(norm(raw)) || raw
     await sql`insert into favorites (member_id, artist, norm) values (${me.id}, ${a}, ${norm(a)}) on conflict do nothing`
   }
   revalidatePath('/ik'); revalidatePath('/')

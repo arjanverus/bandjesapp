@@ -1,7 +1,7 @@
 // Smaak en woonplaats van de groep, voor de Concertradar. Header: Authorization: Bearer <IMPORT_TOKEN>
 // artists: favorieten met fans · seen: al geziene artiesten (concerthistorie) · members: per persoon woonplaats + reistijd
 import { sql } from '@/lib/db'
-import { allFavorites } from '@/lib/favorites'
+import { allFavorites, norm } from '@/lib/favorites'
 import { ensureHistory } from '@/lib/history'
 import { ensureMemberAuth } from '@/lib/auth'
 
@@ -19,9 +19,11 @@ export async function GET(req) {
 
   const byArtist = new Map()
   for (const f of await allFavorites()) {
-    const k = f.artist.toLowerCase()
+    const k = norm(f.artist)
     if (!byArtist.has(k)) byArtist.set(k, { artist: f.artist, fans: [] })
-    byArtist.get(k).fans.push(f.name)
+    const caps = (x) => (x.match(/[A-Z]/g) || []).length
+    if (caps(f.artist) > caps(byArtist.get(k).artist)) byArtist.get(k).artist = f.artist // nette schrijfwijze tonen
+    if (!byArtist.get(k).fans.includes(f.name)) byArtist.get(k).fans.push(f.name)
   }
   const artists = [...byArtist.values()].sort((a, b) => b.fans.length - a.fans.length || a.artist.localeCompare(b.artist))
 

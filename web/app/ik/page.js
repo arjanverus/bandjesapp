@@ -21,8 +21,8 @@ export default async function Ik() {
   const mine = new Set(favs.map((f) => f.norm))
   const suggest = [...new Set(upcoming.map((c) => c.artist))].filter((a) => !mine.has(norm(a))).slice(0, 40)
   const others = await sql`
-    select f.artist, array_agg(m.name order by m.name) as names from favorites f join members m on m.id = f.member_id
-    where f.member_id <> ${me.id} group by f.artist, f.norm order by count(*) desc, lower(f.artist) limit 12`
+    select mode() within group (order by f.artist) as artist, array_agg(m.name order by m.name) as names from favorites f join members m on m.id = f.member_id
+    where f.member_id <> ${me.id} group by f.norm order by count(*) desc, min(lower(f.artist)) limit 12`
 
   await sql`alter table members add column if not exists city text`
   await sql`alter table members add column if not exists max_travel int`
