@@ -4,6 +4,7 @@ import { sql } from './db'
 import { push, concertUrl } from './push'
 import { fmtDate, fmtDateTime } from './format'
 import { notifyFavorites } from './favorites'
+import { dailyHistory } from './history'
 
 const ANNOUNCE_DAYS = Number(process.env.ANNOUNCE_DAYS || 7)
 const REMINDER_DAYS = Number(process.env.REMINDER_DAYS || 7)
@@ -104,6 +105,9 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
   }
   // 5. Nieuwe concerten van iemands favoriete artiest.
   done.favorites = (await notifyFavorites()).sent
+
+  // 6. Concerthistorie: setlist.fm-accounts en voorbije app-concerten.
+  done.history = await dailyHistory().catch((e) => ({ error: e.message }))
 
   return done
 }

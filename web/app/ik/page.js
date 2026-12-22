@@ -4,9 +4,10 @@ import { requireMember, memberToken } from '@/lib/auth'
 import { fmtDate, today } from '@/lib/format'
 import { ensureFavorites, matches, norm } from '@/lib/favorites'
 import { feedToken } from '@/lib/ics'
+import { historyStats, syncAppConcerts } from '@/lib/history'
 import { Face } from '@/components/Faces'
 import PushToggle from '@/components/PushToggle'
-import { addFavorite, removeFavorite } from '../actions'
+import { addFavorite, removeFavorite, setHome } from '../actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,13 @@ export default async function Ik() {
     select f.artist, array_agg(m.name order by m.name) as names from favorites f join members m on m.id = f.member_id
     where f.member_id <> ${me.id} group by f.artist, f.norm order by count(*) desc, lower(f.artist) limit 12`
 
+  await sql`alter table members add column if not exists city text`
+  await sql`alter table members add column if not exists max_travel int`
+  const [home] = await sql`select city, max_travel from members where id = ${me.id}`
+  await syncAppConcerts(me.id)
+  const stats = await historyStats(me.id)
+  const favSuggest = stats.top.filter((t) => !mine.has(norm(t.artist))).slice(0, 5)
+
   const h = await headers()
   const host = h.get('x-forwarded-host') || h.get('host')
   const feed = `${host}/agenda/${feedToken(me.id)}.ics`
@@ -31,6 +39,36 @@ export default async function Ik() {
     <>
       <p className="kicker">Jouw BandjesApp</p>
       <h1 style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Face name={me.name} />{me.name}</h1>
+
+      <a href="/ik/concerten" className="poster feature" style={{ background: 'radial-gradient(circle at 85% 20%, rgba(255,180,0,.55), transparent 55%), radial-gradient(circle at 10% 90%, rgba(255,61,127,.6), transparent 60%), #1c1230', minHeight: 0, marginTop: 18, textDecoration: 'none' }}>
+        <span className="kicker" style={{ color: '#fff' }}>Al gezien{stats.first ? ` sinds ${String(stats.first).slice(0, 4)}` : ''}</span>
+        <span className="name" style={{ fontSize: 64 }}>{stats.total} concert{stats.total === 1 ? '' : 'en'}</span>
+        {stats.top.length > 0 && <span className="meta">{stats.top.slice(0, 3).map((t) => `${t.n}× ${t.artist}`).join(' · ')}</span>}
+        <span className="meta" style={{ marginTop: 8, fontWeight: 700 }}>{stats.total ? 'Bekijk en vul aan →' : 'Voeg je concerten toe, ook via setlist.fm →'}</span>
+      </a>
+
+      {stats.together.length > 0 && (
+        <>
+          <h2>Samen gezien</h2>
+          <ul className="people panel">
+            {stats.together.map((t) => <li key={t.id}><span className="who"><Face name={t.name} />{t.name}</span><span className="small mute">{t.n}× samen</span></li>)}
+          </ul>
+        </>
+      )}
+
+      <h2>Waar woon je? 📍</h2>
+      <form action={setHome} className="panel">
+        <div style={{ display: 'flex', gap: 10 }}>
+          <label className="field" style={{ flex: 2 }}>Woonplaats<input type="text" name="city" defaultValue={home?.city || ''} placeholder="bijv. Utrecht" /></label>
+          <label className="field" style={{ flex: 1 }}>Max. reistijd
+            <select name="max_travel" defaultValue={String(home?.max_travel || 60)}>
+              {[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} min</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="small mute">De Concertradar zoekt ook rond jouw woonplaats, niet alleen rond Diemen.</p>
+        <button className="primary" type="submit">Bewaar</button>
+      </form>
 
       <h2>Je favoriete artiesten ⭐</h2>
       <p className="small mute">Komt er een concert van een van je favorieten in de app, dan krijg je een eigen melding. De Concertradar zoekt ook gericht naar deze artiesten.</p>
@@ -48,6 +86,18 @@ export default async function Ik() {
           ))}
         </ul>
       ) : <p className="empty">Nog geen favorieten. Tip: meerdere tegelijk kan, met komma's ertussen.</p>}
+      {favSuggest.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <p className="small mute" style={{ margin: '0 0 6px' }}>Vaak gezien, ook favoriet maken?</p>
+          <ul className="favs">
+            {favSuggest.map((t) => (
+              <li key={t.artist} style={{ background: 'rgba(255,255,255,.06)', borderColor: 'rgba(255,255,255,.12)' }}>{t.artist} <span className="small mute" style={{ fontWeight: 400 }}>{t.n}×</span>
+                <form action={addFavorite}><input type="hidden" name="artist" value={t.artist} /><button aria-label={`${t.artist} toevoegen`} style={{ color: 'var(--sun)' }}>＋</button></form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {hits.length > 0 && (
         <>

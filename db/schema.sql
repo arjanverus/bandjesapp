@@ -109,3 +109,17 @@ alter table concerts add column if not exists fav_checked_at timestamptz;
 -- Inloggen per lid: geheim in de cookie, naam is uniek zodra iemand hem claimt (de app maakt dit ook zelf aan)
 alter table members add column if not exists secret text;
 alter table members add column if not exists claimed_at timestamptz;
+
+-- Concerthistorie en woonplaats (de app maakt dit ook zelf aan)
+create table if not exists attended (
+  member_id int not null references members(id) on delete cascade,
+  key text not null, artist text not null, date date not null,
+  venue text, city text, country text, setlist_id text, url text,
+  source text not null, concert_id text,
+  created_at timestamptz not null default now(),
+  primary key (member_id, key)
+);
+alter table members add column if not exists setlistfm_user text;
+alter table members add column if not exists setlistfm_synced_at timestamptz;
+alter table members add column if not exists city text;
+alter table members add column if not exists max_travel int;

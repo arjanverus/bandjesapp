@@ -203,3 +203,55 @@ export async function removeFavorite(formData) {
   await sql`delete from favorites where member_id = ${me.id} and norm = ${String(formData.get('norm'))}`
   revalidatePath('/ik'); revalidatePath('/')
 }
+
+// ── Concerthistorie ──
+export async function linkSetlist(prev, formData) {
+  const me = await requireMember()
+  const { ensureHistory, syncSetlistUser, hasSetlistKey } = await import('@/lib/history')
+  await ensureHistory()
+  let user = String(formData.get('user') || '').trim()
+  const m = user.match(/setlist\.fm\/user\/([^/?#]+)/)
+  if (m) user = m[1]
+  if (!user) {
+    await sql`update members set setlistfm_user = null where id = ${me.id}`
+    revalidatePath('/ik'); revalidatePath('/ik/concerten')
+    return { ok: 'Koppeling verwijderd. Je concerten blijven staan.' }
+  }
+  if (!/^[\w.-]{2,40}$/.test(user)) return { error: 'Dat lijkt geen setlist.fm-gebruikersnaam.' }
+  if (!hasSetlistKey()) return { error: 'De setlist.fm-sleutel (SETLISTFM_API_KEY) is nog niet ingesteld.' }
+  try {
+    const n = await syncSetlistUser(me.id, user)
+    revalidatePath('/ik'); revalidatePath('/ik/concerten')
+    return { ok: `${n} concerten opgehaald van setlist.fm. 🎉` }
+  } catch (e) {
+    console.error('setlist.fm koppelen', e.message, e.cause?.message || '')
+    return { error: e.message === 'fetch failed' ? 'setlist.fm is even niet bereikbaar. Probeer het later nog eens.' : e.message }
+  }
+}
+
+export async function addAttended(formData) {
+  const me = await requireMember()
+  const { ensureHistory, saveAttended } = await import('@/lib/history')
+  await ensureHistory()
+  const g = (k) => String(formData.get(k) || '').trim() || null
+  await saveAttended(me.id, { artist: g('artist'), date: g('date'), venue: g('venue'), city: g('city'), country: g('country'), setlist_id: g('setlist_id'), url: g('url') }, g('source') === 'hand' ? 'hand' : 'zoek')
+  revalidatePath('/ik'); revalidatePath('/ik/concerten')
+}
+
+export async function removeAttended(formData) {
+  const me = await requireMember()
+  const { ensureHistory } = await import('@/lib/history')
+  await ensureHistory()
+  await sql`delete from attended where member_id = ${me.id} and key = ${String(formData.get('key'))}`
+  revalidatePath('/ik'); revalidatePath('/ik/concerten')
+}
+
+export async function setHome(formData) {
+  const me = await requireMember()
+  await sql`alter table members add column if not exists city text`
+  await sql`alter table members add column if not exists max_travel int`
+  const city = String(formData.get('city') || '').replace(/\s+/g, ' ').trim().slice(0, 60) || null
+  const mt = Math.max(15, Math.min(240, Number(formData.get('max_travel') || 60)))
+  await sql`update members set city = ${city}, max_travel = ${mt} where id = ${me.id}`
+  revalidatePath('/ik')
+}
