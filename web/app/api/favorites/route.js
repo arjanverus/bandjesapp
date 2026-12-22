@@ -3,6 +3,7 @@
 import { sql } from '@/lib/db'
 import { allFavorites } from '@/lib/favorites'
 import { ensureHistory } from '@/lib/history'
+import { ensureMemberAuth } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,6 +12,7 @@ export async function GET(req) {
   if (!process.env.IMPORT_TOKEN || auth !== `Bearer ${process.env.IMPORT_TOKEN}`) {
     return Response.json({ error: 'niet toegestaan' }, { status: 401 })
   }
+  await ensureMemberAuth()
   await ensureHistory()
   await sql`alter table members add column if not exists city text`
   await sql`alter table members add column if not exists max_travel int`
