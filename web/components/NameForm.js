@@ -2,6 +2,7 @@
 import { useActionState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { chooseMember } from '@/app/actions'
+import RequestForm from '@/app/koppel/RequestForm'
 
 function Submit() {
   const { pending } = useFormStatus()
@@ -11,6 +12,8 @@ function Submit() {
 export default function NameForm({ next }) {
   const [state, action] = useActionState(chooseMember, null)
   return (
+    <>
+    {state?.taken && <RequestForm name={state.taken} />}
     <form action={action} className="panel">
       <input type="hidden" name="next" value={next} />
       <label className="field">Je naam
@@ -20,5 +23,6 @@ export default function NameForm({ next }) {
       <p className="small mute">Elke naam kan maar door één persoon gebruikt worden. Daarna blijft deze telefoon jou onthouden.</p>
       <Submit />
     </form>
+    </>
   )
 }

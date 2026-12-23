@@ -41,11 +41,11 @@ export default async function Faq() {
         <p>Via de groepslink uit de WhatsApp-groep. Daarna vul je één keer je naam in. Je telefoon onthoudt je.</p>
       </Q>
       <Q q="Mijn naam is al in gebruik, wat nu?">
-        <p>Elke naam kan maar door één persoon gebruikt worden. Ben jij het zelf, op een ander apparaat? Kies dan <b>Ik heb een koppelcode</b> of vraag goedkeuring vanaf je andere apparaat (zie hieronder). Ben je iemand anders, kies dan bijvoorbeeld je naam met de eerste letter van je achternaam.</p>
+        <p>Elke naam kan maar door één persoon gebruikt worden. Ben jij het zelf, op een ander apparaat? Tik dan op <b>Vraag goedkeuring</b> en keur het goed op je andere apparaat, of log in met een koppelcode (zie hieronder). Ben je iemand anders, kies dan bijvoorbeeld je naam met de eerste letter van je achternaam.</p>
       </Q>
       <Q q="Ik wil de app ook op mijn iPad, laptop of nieuwe telefoon">
         <p>Ga op het apparaat waar je al bent ingelogd naar <b>Ik › Apparaten</b> en tik op <b>Toon koppelcode</b>. Scan de QR-code met je nieuwe apparaat, of open daar de app en kies <b>Ik heb een koppelcode</b>. De code werkt 10 minuten en maar één keer.</p>
-        <p>Geen code bij de hand? Vul op het nieuwe apparaat bij <b>Al ingelogd op een ander apparaat?</b> je naam in. Je andere apparaat krijgt dan een melding om het goed te keuren.</p>
+        <p>Geen code bij de hand? Vul op het nieuwe apparaat gewoon je naam in. De app ziet dat die al bestaat en vraagt je andere apparaat om goedkeuring.</p>
         <p>Bij <b>Ik › Apparaten</b> zie je waar je bent ingelogd en kun je een apparaat afmelden. Telefoon kwijt? De beheerder kan een koppelcode voor je maken. Je aanmeldingen, kaartjes en favorieten blijven altijd bewaard.</p>
       </Q>
 
