@@ -8,6 +8,7 @@ import { requireAccess, requireMember, MEMBER_COOKIE, cookieOpts, ensureMemberAu
 import { push, concertUrl } from '@/lib/push'
 import { extractConcert } from '@/lib/extract'
 import { fmtDate } from '@/lib/format'
+import { ensureGuests } from '@/lib/guests'
 import { ensureFavorites, notifyFavorites, norm } from '@/lib/favorites'
 
 const notify = (text) => sql`insert into outbox (text) values (${text})`
@@ -44,10 +45,14 @@ export async function setRsvp(formData) {
   if (status === 'weg') {
     await sql`delete from rsvps where concert_id = ${id} and member_id = ${me.id}`
   } else if (['mee', 'misschien', 'niet'].includes(status)) {
+    await ensureGuests()
     const can_buy = status !== 'niet' && formData.get('can_buy') === 'on'
+    const guests = status === 'niet' ? 0 : Math.max(0, Math.min(5, Number(formData.get('guests') || 0)))
+    const guest_names = guests ? String(formData.get('guest_names') || '').trim().slice(0, 100) || null : null
     await sql`
-      insert into rsvps (concert_id, member_id, status, can_buy) values (${id}, ${me.id}, ${status}, ${can_buy})
-      on conflict (concert_id, member_id) do update set status = excluded.status, can_buy = excluded.can_buy, updated_at = now()`
+      insert into rsvps (concert_id, member_id, status, can_buy, guests, guest_names) values (${id}, ${me.id}, ${status}, ${can_buy}, ${guests}, ${guest_names})
+      on conflict (concert_id, member_id) do update set status = excluded.status, can_buy = excluded.can_buy,
+        guests = excluded.guests, guest_names = excluded.guest_names, updated_at = now()`
   }
   refresh(id)
 }
@@ -55,10 +60,16 @@ export async function setRsvp(formData) {
 export async function addTickets(formData) {
   const me = await requireMember()
   const id = String(formData.get('concert'))
+  await ensureGuests()
   const holders = formData.getAll('holder').map(Number).filter(Boolean)
+  // Gastkaartjes: waarde "<lid-id>" per gast, eventueel meerdere keren.
+  const guestHosts = formData.getAll('guest').map(Number).filter(Boolean)
   const extra = Math.max(0, Math.min(10, Number(formData.get('extra') || 0)))
-  if (!holders.length && !extra) return
+  if (!holders.length && !guestHosts.length && !extra) return
   const [c] = await sql`select * from concerts where id = ${id}`
+  for (const h of guestHosts) {
+    await sql`insert into tickets (concert_id, buyer_id, holder_id, guest) values (${id}, ${me.id}, ${h}, true)`
+  }
   for (const h of holders) {
     await sql`insert into tickets (concert_id, buyer_id, holder_id) values (${id}, ${me.id}, ${h})`
     await sql`insert into rsvps (concert_id, member_id, status) values (${id}, ${h}, 'mee')
@@ -68,12 +79,18 @@ export async function addTickets(formData) {
     await sql`insert into tickets (concert_id, buyer_id, holder_id, spare) values (${id}, ${me.id}, null, true)`
   }
   const names = holders.length ? (await sql`select name from members where id in ${sql(holders)} order by name`).map((m) => m.name) : []
-  const total = holders.length + extra
+  const hostNames = guestHosts.length ? (await sql`select id, name from members where id in ${sql([...new Set(guestHosts)])}`) : []
+  const guestLabels = [...new Set(guestHosts)].map((h) => {
+    const n = guestHosts.filter((x) => x === h).length
+    return `${n > 1 ? n + ' gasten' : 'gast'} van ${hostNames.find((m) => m.id === h)?.name}`
+  })
+  const all = [...names, ...guestLabels]
+  const total = holders.length + guestHosts.length + extra
   const line = `${me.name} heeft ${total} kaart${total > 1 ? 'en' : ''} voor ${c.artist}` +
-    (names.length ? ` voor ${names.join(', ')}` : '') + (extra ? `${names.length ? ', plus' : ':'} ${extra} over` : '') + '.'
+    (all.length ? ` voor ${all.join(', ')}` : '') + (extra ? `${names.length ? ', plus' : ':'} ${extra} over` : '') + '.'
   await notify(`🎫 ${line}`)
   const interested = await sql`select member_id from rsvps where concert_id = ${id} and status in ('mee','misschien')`
-  await push([...new Set([...holders, ...interested.map((r) => r.member_id)])], { title: `🎫 Kaartjes voor ${c.artist}`, body: line, url: concertUrl(id), tag: `tickets-${id}` }, { except: me.id })
+  await push([...new Set([...holders, ...guestHosts, ...interested.map((r) => r.member_id)])], { title: `🎫 Kaartjes voor ${c.artist}`, body: line, url: concertUrl(id), tag: `tickets-${id}` }, { except: me.id })
   refresh(id)
 }
 
@@ -83,7 +100,10 @@ export async function markSpare(formData) {
   const [t] = await sql`select t.*, c.artist from tickets t join concerts c on c.id = t.concert_id where t.id = ${tid}`
   if (!t || (t.holder_id !== me.id && t.buyer_id !== me.id)) return
   await sql`update tickets set spare = true, updated_at = now() where id = ${tid}`
-  if (t.holder_id === me.id) {
+  if (t.guest) {
+    // Gast kan niet: alleen het aantal gasten verlagen, de gastheer gaat gewoon nog.
+    await sql`update rsvps set guests = greatest(guests - 1, 0), updated_at = now() where concert_id = ${t.concert_id} and member_id = ${t.holder_id}`
+  } else if (t.holder_id === me.id) {
     await sql`update rsvps set status = 'niet', can_buy = false, updated_at = now() where concert_id = ${t.concert_id} and member_id = ${me.id}`
   }
   await notify(`🔁 ${me.name} kan toch niet naar ${t.artist}. Er is een kaartje over, wie neemt het over?`)
@@ -96,7 +116,7 @@ export async function takeTicket(formData) {
   const tid = Number(formData.get('ticket'))
   const [t] = await sql`select t.*, c.artist from tickets t join concerts c on c.id = t.concert_id where t.id = ${tid} and t.spare`
   if (!t) return
-  await sql`update tickets set holder_id = ${me.id}, spare = false, updated_at = now() where id = ${tid}`
+  await sql`update tickets set holder_id = ${me.id}, spare = false, guest = false, updated_at = now() where id = ${tid}`
   await sql`insert into rsvps (concert_id, member_id, status) values (${t.concert_id}, ${me.id}, 'mee')
             on conflict (concert_id, member_id) do update set status = 'mee', updated_at = now()`
   const [b] = await sql`select name from members where id = ${t.buyer_id}`

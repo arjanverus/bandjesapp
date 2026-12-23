@@ -123,3 +123,9 @@ alter table members add column if not exists setlistfm_user text;
 alter table members add column if not exists setlistfm_synced_at timestamptz;
 alter table members add column if not exists city text;
 alter table members add column if not exists max_travel int;
+
+-- Gasten (+1) die iemand meeneemt (de app maakt dit ook zelf aan)
+alter table rsvps add column if not exists guests int not null default 0;
+alter table rsvps add column if not exists guest_names text;
+alter table tickets add column if not exists guest boolean not null default false;
+alter table tickets add column if not exists guest_name text;

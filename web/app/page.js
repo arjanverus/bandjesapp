@@ -5,6 +5,7 @@ import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
 import { allFavorites, fansOf } from '@/lib/favorites'
+import { ensureGuests } from '@/lib/guests'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,7 @@ function Ticket({ c }) {
           {saleSoon && <span className="chip warn">Verkoop {fmtDateTime(c.sale_start)}</span>}
           {c.spare > 0 && <span className="chip warn">🔁 {c.spare} over</span>}
         </span>
-        {c.going_names.length > 0 && <span className="row"><Faces names={c.going_names} label={`${c.going_names.length} gaan`} max={4} /></span>}
+        {c.going_names.length > 0 && <span className="row"><Faces names={c.going_names} label={`${c.going_names.length + c.guests} gaan`} max={4} /></span>}
       </span>
     </a>
   )
@@ -42,11 +43,13 @@ function Ticket({ c }) {
 
 export default async function Home() {
   const me = await requireMember()
+  await ensureGuests()
   const rows = await sql`
     select c.*,
       coalesce((select array_agg(m.name order by r.updated_at) from rsvps r join members m on m.id = r.member_id
                 where r.concert_id = c.id and r.status = 'mee'), '{}') as going_names,
       (select count(*)::int from rsvps r where r.concert_id = c.id and r.status = 'misschien') as maybe,
+      (select coalesce(sum(r.guests), 0)::int from rsvps r where r.concert_id = c.id and r.status = 'mee') as guests,
       (select count(*)::int from tickets t where t.concert_id = c.id) as tickets,
       (select count(*)::int from tickets t where t.concert_id = c.id and t.spare) as spare,
       exists (select 1 from tickets t where t.concert_id = c.id and t.holder_id = ${me.id} and not t.spare) as my_ticket,
@@ -83,7 +86,7 @@ export default async function Home() {
           <span className="kicker" style={{ color: '#fff' }}>{mine.includes(next) ? 'Jouw eerstvolgende' : 'Eerstvolgende met de groep'}</span>
           <span className="name" style={nameSize(next.artist, 60)}>{next.artist}</span>
           <span className="meta">{part(next.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {next.venue}</span>
-          <span className="row"><Faces names={next.going_names} label={next.going_names.length ? `${next.going_names.length} gaan er` : ''} /></span>
+          <span className="row"><Faces names={next.going_names} label={next.going_names.length ? `${next.going_names.length + next.guests} gaan er` : ''} /></span>
         </a>
       )}
 

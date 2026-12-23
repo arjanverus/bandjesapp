@@ -5,6 +5,7 @@ import { push, concertUrl } from './push'
 import { fmtDate, fmtDateTime } from './format'
 import { notifyFavorites } from './favorites'
 import { dailyHistory } from './history'
+import { ensureGuests } from './guests'
 
 const ANNOUNCE_DAYS = Number(process.env.ANNOUNCE_DAYS || 7)
 const REMINDER_DAYS = Number(process.env.REMINDER_DAYS || 7)
@@ -17,6 +18,7 @@ function firstSale(c) {
 
 export async function runDaily({ now = new Date(), send = push } = {}) {
   const done = { announced: 0, saleday: 0, reminders: 0 }
+  await ensureGuests()
 
   // 1. Binnenkort in de verkoop (nog niet gemeld, (pre)sale binnen 7 dagen).
   const soon = await sql`
@@ -53,13 +55,14 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
       and exists (select 1 from rsvps r where r.concert_id = c.id and r.status = 'mee')
       and not exists (select 1 from tickets t where t.concert_id = c.id)`
   for (const c of today) {
-    const going = await sql`select member_id, can_buy from rsvps where concert_id = ${c.id} and status = 'mee'`
+    const going = await sql`select member_id, can_buy, guests from rsvps where concert_id = ${c.id} and status = 'mee'`
+    const need = going.reduce((n, r) => n + 1 + (r.guests || 0), 0)
     const buyers = going.filter((r) => r.can_buy).map((r) => r.member_id)
     const others = going.filter((r) => !r.can_buy).map((r) => r.member_id)
     const when = fmtDateTime(c.sale_start)
     await send(buyers, {
       title: `⏰ Vandaag kaarten voor ${c.artist}`,
-      body: `De verkoop start ${when}. ${going.length} ${going.length === 1 ? 'persoon wil' : 'mensen willen'} mee. Jij zou kaarten kunnen halen. Laat in de app weten of het gelukt is.`,
+      body: `De verkoop start ${when}. ${going.length} ${going.length === 1 ? 'persoon wil' : 'mensen willen'} mee${need > going.length ? `, met gasten ${need} kaartjes nodig` : ''}. Jij zou kaarten kunnen halen. Laat in de app weten of het gelukt is.`,
       url: concertUrl(c.id), tag: `sale-${c.id}`
     })
     await send(others, {
@@ -83,6 +86,7 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
       select t.*, h.name as holder_name from tickets t left join members h on h.id = t.holder_id
       where t.concert_id = ${c.id} order by h.name`
     const holders = tickets.filter((t) => t.holder_name && !t.spare)
+      .map((t) => (t.guest ? { ...t, holder_name: `gast van ${t.holder_name}` } : t))
     const spare = tickets.length - holders.length
     const rs = await sql`select member_id from rsvps where concert_id = ${c.id} and status in ('mee', 'misschien')`
     const people = [...new Set([...holders.map((t) => t.holder_id), ...rs.map((r) => r.member_id)])]

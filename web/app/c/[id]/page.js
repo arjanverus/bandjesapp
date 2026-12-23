@@ -6,6 +6,7 @@ import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
 import { Suspense } from 'react'
 import Faces, { Face } from '@/components/Faces'
 import { allFavorites, fansOf } from '@/lib/favorites'
+import { ensureGuests, withGuests } from '@/lib/guests'
 import { setlistSearchUrl, latestSetlist } from '@/lib/setlist'
 import { setRsvp, addTickets, markSpare, takeTicket, removeTicket, hideConcert } from '../../actions'
 
@@ -21,6 +22,7 @@ export default async function Concert({ params }) {
   const [c] = await sql`select * from concerts where id = ${decodeURIComponent(id)}`
   if (!c) notFound()
 
+  await ensureGuests()
   const rsvps = await sql`
     select r.*, m.name from rsvps r join members m on m.id = r.member_id
     where r.concert_id = ${c.id} order by array_position(array['mee','misschien','niet'], r.status), lower(m.name)`
@@ -32,13 +34,17 @@ export default async function Concert({ params }) {
 
   const fans = fansOf(c.artist, await allFavorites())
   const mine = rsvps.find((r) => r.member_id === me.id)
-  const holderIds = new Set(tickets.filter((t) => !t.spare).map((t) => t.holder_id))
+  const holderIds = new Set(tickets.filter((t) => !t.spare && !t.guest).map((t) => t.holder_id))
+  const guestTickets = (mid) => tickets.filter((t) => !t.spare && t.guest && t.holder_id === mid).length
   const interested = new Set(rsvps.filter((r) => r.status !== 'niet').map((r) => r.member_id))
   const candidates = [...members].sort((a, b) => interested.has(b.id) - interested.has(a.id))
   const now = new Date()
   const presales = (Array.isArray(c.presales) ? c.presales : []).filter((p) => p.start)
   const going = rsvps.filter((r) => r.status === 'mee')
   const withoutTicket = going.filter((r) => !holderIds.has(r.member_id))
+  const guestsOpen = going.map((r) => ({ ...r, open: Math.max(0, (r.guests || 0) - guestTickets(r.member_id)) })).filter((r) => r.open > 0)
+  const totalGoing = going.reduce((n, r) => n + 1 + (r.guests || 0), 0)
+  const totalTickets = tickets.filter((t) => !t.spare).length
   const kind = linkKind(c.link)
   let host = ''
   try { host = c.link ? new URL(c.link).hostname.replace(/^www\./, '') : '' } catch {}
@@ -103,28 +109,43 @@ export default async function Concert({ params }) {
             <button name="status" value="niet" className={mine?.status === 'niet' ? 'on' : ''}><span>😢</span>Kan niet</button>
           </div>
           <label className="check"><input type="checkbox" name="can_buy" defaultChecked={mine?.can_buy} /> Ik kan kaarten halen als de verkoop start</label>
+          <div className="guests">
+            <label className="field">Ik neem iemand mee
+              <select name="guests" defaultValue={String(mine?.guests || 0)}>
+                <option value="0">Nee, alleen ik</option>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>+{n} {n === 1 ? 'persoon' : 'personen'}</option>)}
+              </select>
+            </label>
+            <label className="field">Wie?
+              <input type="text" name="guest_names" defaultValue={mine?.guest_names || ''} placeholder="optioneel" maxLength={100} />
+            </label>
+          </div>
+          <p className="small mute" style={{ margin: '4px 0 0' }}>Tik daarna op je keuze hierboven om op te slaan.</p>
         </form>
       </section>
 
-      <h2>De crew ({going.length})</h2>
+      <h2>De crew ({totalGoing})</h2>
       {rsvps.length ? (
         <ul className="people panel">
           {rsvps.map((r) => (
             <li key={r.member_id} style={r.status === 'niet' ? { opacity: .55 } : null}>
-              <span className="who"><Face name={r.name} />{r.name}</span>
+              <span className="who" style={{ display: 'block' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Face name={r.name} />{r.status !== 'niet' ? withGuests(r.name, r.guests) : r.name}</span>
+                {r.status !== 'niet' && r.guests > 0 && <span className="small mute" style={{ display: 'block', fontWeight: 400, marginLeft: 38 }}>neemt {r.guest_names || (r.guests === 1 ? 'iemand' : `${r.guests} mensen`)} mee{guestTickets(r.member_id) ? ` · ${guestTickets(r.member_id)}× 🎫` : ''}</span>}
+              </span>
               <span className="small mute">{holderIds.has(r.member_id) ? '🎫 heeft kaartje' : r.can_buy && r.status !== 'niet' ? '🛒 haalt kaarten' : LABEL[r.status]}</span>
             </li>
           ))}
         </ul>
       ) : <p className="empty">Nog niemand. Wees de eerste! 🤘</p>}
 
-      <h2>Kaartjes ({tickets.length})</h2>
+      <h2>Kaartjes ({totalTickets}{totalGoing ? ` van ${totalGoing}` : ''})</h2>
       {tickets.length > 0 && (
         <ul className="people panel">
           {tickets.map((t) => (
             <li key={t.id}>
               <span className="who">
-                {t.spare ? <><span className="face" style={{ background: 'var(--sun)' }}>🔁</span>Kaartje over!</> : <><Face name={t.holder_name} />{t.holder_name}</>}
+                {t.spare ? <><span className="face" style={{ background: 'var(--sun)' }}>🔁</span>Kaartje over!</> : t.guest ? <><Face name={t.holder_name} />Gast van {t.holder_name}</> : <><Face name={t.holder_name} />{t.holder_name}</>}
                 <span className="small mute" style={{ fontWeight: 400 }}>via {t.buyer_name}</span>
               </span>
               <span className="btns">
@@ -142,9 +163,9 @@ export default async function Concert({ params }) {
           ))}
         </ul>
       )}
-      {withoutTicket.length > 0 && <p className="small mute">Gaan mee maar hebben nog geen kaartje: {withoutTicket.map((r) => r.name).join(', ')}</p>}
+      {(withoutTicket.length > 0 || guestsOpen.length > 0) && <p className="small mute">Nog geen kaartje: {[...withoutTicket.map((r) => r.name), ...guestsOpen.map((r) => `${r.open > 1 ? r.open + ' gasten' : 'gast'} van ${r.name}`)].join(', ')}</p>}
 
-      <details open={tickets.length === 0 && going.length > 0}>
+      <details open={totalTickets === 0 && going.length > 0}>
         <summary>Ik heb kaarten gekocht 🎉</summary>
         <form action={addTickets} className="panel">
           <input type="hidden" name="concert" value={c.id} />
@@ -155,6 +176,12 @@ export default async function Concert({ params }) {
               <Face name={m.name} /> {m.name}{holderIds.has(m.id) ? ' (heeft er al een)' : interested.has(m.id) ? ' · wil mee' : ''}
             </label>
           ))}
+          {guestsOpen.flatMap((r) => Array.from({ length: r.open }, (_, i) => (
+            <label key={`g${r.member_id}-${i}`} className="check">
+              <input type="checkbox" name="guest" value={r.member_id} />
+              <Face name={r.name} /> Gast van {r.name}{r.guest_names ? ` (${r.guest_names})` : ''}
+            </label>
+          )))}
           <label className="field" style={{ maxWidth: 240 }}>Extra kaartjes voor nog niemand<input type="number" name="extra" min="0" max="10" defaultValue="0" /></label>
           <p style={{ marginBottom: 0 }}><button className="primary" type="submit">Opslaan</button></p>
         </form>
