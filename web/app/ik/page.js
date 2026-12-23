@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { sql } from '@/lib/db'
-import { requireMember, memberToken } from '@/lib/auth'
+import { requireMember } from '@/lib/auth'
+import LoginRequests from '@/components/LoginRequests'
 import { fmtDate, today } from '@/lib/format'
 import { ensureFavorites, matches, norm } from '@/lib/favorites'
 import { feedToken } from '@/lib/ics'
@@ -43,6 +44,7 @@ export default async function Ik() {
     <>
       <p className="kicker">Jouw BandjesApp</p>
       <h1 style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Face name={me.name} />{me.name}</h1>
+      <LoginRequests memberId={me.id} />
 
       <a href="/ik/concerten" className="poster feature" style={{ background: 'radial-gradient(circle at 85% 20%, rgba(255,180,0,.55), transparent 55%), radial-gradient(circle at 10% 90%, rgba(255,61,127,.6), transparent 60%), #1c1230', minHeight: 0, marginTop: 18, textDecoration: 'none' }}>
         <span className="kicker" style={{ color: '#fff' }}>Al gezien{stats.first ? ` sinds ${String(stats.first).slice(0, 4)}` : ''}</span>
@@ -176,12 +178,14 @@ export default async function Ik() {
         <p className="small mute" style={{ marginBottom: 0 }}>Werkt het niet? Kopieer deze link en voeg hem toe als agenda-abonnement: <span style={{ wordBreak: 'break-all' }}>https://{feed}</span></p>
       </section>
 
-      <h2>Nieuwe telefoon? 🔑</h2>
+      <h2>Apparaten 📱</h2>
       <section className="panel">
-        <p style={{ marginTop: 0 }}>Met je persoonlijke link kom je op een andere telefoon direct binnen als {me.name}. Bewaar hem goed en deel hem met niemand.</p>
-        <details>
-          <summary>Toon mijn persoonlijke link</summary>
-          <p className="small" style={{ wordBreak: 'break-all', userSelect: 'all' }}>https://{host}/join?k={encodeURIComponent(process.env.GROUP_KEY || '')}&amp;m={memberToken(me)}</p>
+        <p style={{ marginTop: 0 }}>Wil je de app ook op je iPad, laptop of een nieuwe telefoon? Koppel dat apparaat met een code of QR-code.</p>
+        <a className="btn primary" href="/ik/apparaten">Koppel nieuw apparaat</a>
+        <details style={{ marginTop: 12 }}>
+          <summary className="small">Persoonlijke link (oude manier)</summary>
+          <p className="small mute">Met deze link kom je overal binnen als {me.name}. Deel hem met niemand.</p>
+          <p className="small" style={{ wordBreak: 'break-all', userSelect: 'all' }}>https://{host}/join?k={encodeURIComponent(process.env.GROUP_KEY || '')}&amp;m={me.id}.{me.secret}</p>
         </details>
       </section>
     </>

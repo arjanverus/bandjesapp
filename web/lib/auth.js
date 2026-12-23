@@ -25,9 +25,21 @@ export async function ensureMemberAuth() {
 export const newSecret = () => randomBytes(18).toString('base64url')
 export const memberToken = (m) => `${m.id}.${m.secret}`
 
-/** Lid bij een token "<id>.<geheim>", of null. */
+/** Lid bij een token "<id>.<geheim>" (eerste apparaat) of "d.<apparaat>.<geheim>" (gekoppeld apparaat), of null. */
 export async function memberFromToken(token) {
-  const [idStr, secret] = String(token || '').split('.')
+  const parts = String(token || '').split('.')
+  if (parts[0] === 'd' && parts.length === 3) {
+    const did = Number(parts[1])
+    if (!did || !parts[2]) return null
+    await ensureMemberAuth()
+    try {
+      const [m] = await sql`select m.*, d.id as device_id from devices d join members m on m.id = d.member_id
+        where d.id = ${did} and d.secret = ${parts[2]} and m.claimed_at is not null`
+      if (m) sql`update devices set last_seen = now() where id = ${did} and last_seen < now() - interval '1 hour'`.catch(() => {})
+      return m ?? null
+    } catch { return null } // tabel bestaat nog niet
+  }
+  const [idStr, secret] = parts
   const id = Number(idStr)
   if (!id || !secret) return null
   await ensureMemberAuth()

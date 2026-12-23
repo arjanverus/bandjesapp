@@ -151,3 +151,14 @@ details[open] summary::before{content:"▾ "}
 .favs li.adopt button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 4px; padding: 6px 12px; font: inherit; color: inherit; }
 .favs li.adopt .plus { color: var(--sun); font-weight: 700; }
 .favs li.adopt:active { transform: scale(.97); }
+
+.approve{border:1px solid var(--sun);background:rgba(255,180,0,.1)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.koppel{text-align:center}
+.koppel .qr{background:#fff;border-radius:16px;padding:10px;width:220px;height:220px;margin:0 auto}
+.koppel .qr svg{width:100%;height:100%;display:block}
+.bigcode{font-family:var(--display);font-size:44px;letter-spacing:.12em;margin:4px 0;color:var(--sun)}
+.codeinput{font-family:var(--display);font-size:32px;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.err{color:var(--hot);font-size:.9em}
+.pulse{font-size:44px;text-align:center;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.15);opacity:.6}}

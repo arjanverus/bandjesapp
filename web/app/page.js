@@ -5,6 +5,7 @@ import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
 import LazyList from '@/components/LazyList'
+import LoginRequests from '@/components/LoginRequests'
 import { groupRatings } from '@/lib/history'
 import { allFavorites, fansOf, norm } from '@/lib/favorites'
 import { ensureGuests } from '@/lib/guests'
@@ -146,6 +147,7 @@ export default async function Home({ searchParams }) {
     <>
       <p className="kicker">Hoi {me.name} 👋 · Concert Radar 📡</p>
       <h1>Waar gaan we heen?</h1>
+      <LoginRequests memberId={me.id} />
       <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} hideWhenOn />
       {bar}
 

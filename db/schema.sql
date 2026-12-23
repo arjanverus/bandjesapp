@@ -139,3 +139,8 @@ alter table attended add column if not exists rating int;
 alter table attended add column if not exists review text;
 alter table attended add column if not exists rated_at timestamptz;
 alter table concerts add column if not exists review_asked_at timestamptz;
+
+-- Meerdere apparaten per lid (de app maakt dit ook zelf aan)
+create table if not exists devices (id serial primary key, member_id int not null references members(id) on delete cascade, secret text not null, label text, created_at timestamptz not null default now(), last_seen timestamptz not null default now());
+create table if not exists link_codes (code text primary key, member_id int not null references members(id) on delete cascade, kind text not null, label text, secret text, created_at timestamptz not null default now(), expires_at timestamptz not null, approved_at timestamptz, used_at timestamptz);
+create table if not exists link_attempts (ip text not null, at timestamptz not null default now());

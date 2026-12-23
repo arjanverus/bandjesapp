@@ -2,12 +2,14 @@ import { sql } from '@/lib/db'
 import { requireAccess, ensureMemberAuth } from '@/lib/auth'
 import { Face } from '@/components/Faces'
 import LoginForm from './LoginForm'
-import { isAdmin, release, addNames, rename, removeMember } from './actions'
+import { headers } from 'next/headers'
+import { isAdmin, release, addNames, rename, removeMember, adminCode } from './actions'
 import { ensureGuests } from '@/lib/guests'
 
 export const dynamic = 'force-dynamic'
 
-export default async function Beheer() {
+export default async function Beheer({ searchParams }) {
+  const sp = await searchParams
   await requireAccess()
   if (!(await isAdmin())) {
     return (<><p className="kicker">Alleen voor de beheerder</p><h1>Beheer</h1><LoginForm /></>)
@@ -15,6 +17,7 @@ export default async function Beheer() {
   await ensureMemberAuth()
   await ensureGuests()
   const members = await sql`select id, name, claimed_at from members order by lower(name)`
+  const host = (await headers()).get('host')
   return (
     <>
       <p className="kicker">Alleen voor de beheerder</p>
@@ -35,6 +38,19 @@ export default async function Beheer() {
           </li>
         ))}
       </ul>
+      <h2>Telefoon kwijt?</h2>
+      <section className="panel">
+        <p className="small mute" style={{ marginTop: 0 }}>Maak een koppelcode (24 uur geldig) en stuur die naar de persoon. Die logt daarmee in op het nieuwe apparaat, en houdt al zijn gegevens.</p>
+        {sp.code && (() => {
+          const who = members.find((m) => m.id === Number(sp.voor))
+          return <p className="approve" style={{ padding: 12, borderRadius: 14 }}>Code voor <b>{who?.name}</b>: <span className="bigcode" style={{ fontSize: 28 }}>{String(sp.code)}</span><br /><span className="small" style={{ wordBreak: 'break-all' }}>Of stuur deze link: https://{host}/koppel?c={String(sp.code)}</span></p>
+        })()}
+        <form action={adminCode} className="row">
+          <select name="id" aria-label="Lid">{members.filter((m) => m.claimed_at).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+          <button className="primary">Maak koppelcode</button>
+        </form>
+      </section>
+
       <h2>Lid verwijderen</h2>
       <details>
         <summary>Testaccount of oud lid helemaal weghalen</summary>

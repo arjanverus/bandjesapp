@@ -22,7 +22,7 @@ export async function chooseMember(prev, formData) {
   const all = await sql`select id, name, claimed_at from members`
   const same = all.find((m) => nameKey(m.name) === nameKey(name))
   if (same?.claimed_at) {
-    return { error: `De naam "${same.name}" is al in gebruik. Ben jij dat op een nieuwe telefoon? Open dan je persoonlijke link (vraag die aan de beheerder). Ben je iemand anders, kies dan een andere naam, bijvoorbeeld met de eerste letter van je achternaam erbij.` }
+    return { error: `De naam "${same.name}" is al in gebruik. Ben jij dat op een ander apparaat? Log dan hieronder in met een koppelcode of vraag goedkeuring. Ben je iemand anders, kies dan een andere naam, bijvoorbeeld met de eerste letter van je achternaam erbij.` }
   }
   const secret = newSecret()
   let m

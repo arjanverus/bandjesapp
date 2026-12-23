@@ -25,6 +25,7 @@ export async function release(formData) {
   if (!(await isAdmin())) return
   await ensureMemberAuth()
   await sql`update members set claimed_at = null, secret = null where id = ${Number(formData.get('id'))}`
+  await sql`delete from devices where member_id = ${Number(formData.get('id'))}`.catch(() => {})
   revalidatePath('/beheer')
 }
 
@@ -67,4 +68,13 @@ export async function removeMember(formData) {
     await tx`delete from members where id = ${id}` // rsvps, favorieten, historie en meldingen gaan automatisch mee
   })
   revalidatePath('/beheer'); revalidatePath('/')
+}
+
+/** Koppelcode voor iemand die zijn telefoon kwijt is (24 uur geldig). */
+export async function adminCode(formData) {
+  if (!(await isAdmin())) return
+  const { createCode, ADMIN_CODE_HOURS } = await import('@/lib/devices')
+  const c = await createCode(Number(formData.get('id')), { hours: ADMIN_CODE_HOURS })
+  const { redirect } = await import('next/navigation')
+  redirect(`/beheer?code=${c.code}&voor=${Number(formData.get('id'))}`)
 }

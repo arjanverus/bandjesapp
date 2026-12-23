@@ -9,6 +9,7 @@ export default function NoAccess() {
         </label>
         <p><button className="primary" type="submit">Verder</button></p>
       </form>
+      <p className="mute">Gebruik je de app al op een ander apparaat? <a href="/koppel">Log in met een koppelcode</a>.</p>
     </>
   )
 }
