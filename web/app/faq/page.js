@@ -1,4 +1,5 @@
 import { requireAccess } from '@/lib/auth'
+import { CHANGELOG } from '@/lib/changelog'
 
 export const metadata = { title: 'Hulp · BandjesApp' }
 
@@ -12,7 +13,7 @@ export default async function Faq() {
     <div className="faq">
       <p className="kicker">Vragen?</p>
       <h1>Hulp & uitleg</h1>
-      <p className="mute">Alles over de BandjesApp: installeren, meegaan, kaartjes en meldingen.</p>
+      <p className="mute">Alles over de BandjesApp: installeren, meegaan, kaartjes en meldingen. Onderaan staat <a href="#nieuw">wat er nieuw is</a>.</p>
 
       <h2>📲 Installeren</h2>
       <Q q="Hoe zet ik de app op mijn iPhone?" open>
@@ -52,6 +53,15 @@ export default async function Faq() {
       <Q q="Waar komen de concerten vandaan?">
         <p>Onder <b>Radar</b> in het menu staan alle concerten. Bovenaan kun je filteren, bijvoorbeeld op <b>⭐ Mijn favorieten</b>. Elke avond rond 18:00 zet de Concertradar nieuwe concerten in de app: op basis van zaalagenda's, de favorieten van de groep, wat jullie al gezien hebben en ieders woonplaats. Bij elk concert staat waarom het leuk is.</p>
       </Q>
+      <Q q="Hoe vind ik snel een concert?">
+        <p>Typ in het zoekveld bovenaan de <b>Concert Radar</b> een artiest, zaal of stad. Met de knoppen eronder filter je op bijvoorbeeld <b>⭐ Favorieten</b>, <b>Met de groep</b>, <b>Nieuw</b>, <b>In de verkoop</b> of <b>Ik ga</b>. Zoeken en filteren werken samen.</p>
+      </Q>
+      <Q q="Wat staat er onder Nieuw toegevoegd?">
+        <p>Concerten die iemand uit de groep de afgelopen week heeft toegevoegd, en wat de radar de afgelopen 3 dagen vond. Ze hebben het label <b>Nieuw</b>.</p>
+      </Q>
+      <Q q="Hoe ver vooruit kijkt de radar?">
+        <p>Ongeveer anderhalf jaar: zaalagenda's, touraankondigingen en festivals van volgend jaar.</p>
+      </Q>
       <Q q="Hoe voeg ik zelf een concert toe?">
         <p>Tik op <b>＋ Toevoegen</b> en plak de link van het concert (zaal, Ticketmaster…). De app leest de gegevens uit. Lukt dat niet, vul het dan met de hand in. Op je telefoon kun je ook vanuit een andere app via <b>Deel</b> een link naar de BandjesApp sturen. De groep krijgt een melding.</p>
       </Q>
@@ -61,6 +71,7 @@ export default async function Faq() {
           <li><b>Alvast luisteren</b>: de artiest op Spotify.</li>
           <li><b>Zet in agenda</b>: het concert in je agenda.</li>
           <li><b>Wat spelen ze?</b>: de setlist van hun laatste show.</li>
+          <li><b>☆ Favoriet</b> (rechtsboven): de artiest als favoriet bewaren, ook als je niet meegaat.</li>
         </ul>
       </Q>
 
@@ -72,6 +83,10 @@ export default async function Faq() {
         <p>Kies bij <b>Ik neem iemand mee</b> hoeveel mensen (+1, +2…), vul eventueel in wie, en tik op <b>Ik ga!</b>. Je gasten tellen mee in de crew en wie kaarten koopt, ziet dat er voor jouw gasten ook kaartjes nodig zijn.</p>
       </Q>
 
+      <Q q="Ik ga toch niet mee">
+        <p>Tik op het concert op <b>Kan niet</b>. Had je al een kaartje, zet het dan over (zie Kaartjes).</p>
+      </Q>
+
       <h2>🎫 Kaartjes</h2>
       <Q q="Ik heb kaarten gekocht, hoe registreer ik dat?">
         <p>Open het concert, tik op <b>Ik heb kaarten gekocht</b> en vink aan voor wie ze zijn, ook gasten. Heb je er meer gekocht dan nodig, vul dan <b>Extra kaartjes</b> in. De groep krijgt een melding.</p>
@@ -80,9 +95,23 @@ export default async function Faq() {
         <p>Tik bij je kaartje op <b>Kan niet, zet over</b>. Iedereen krijgt een melding en wie wil, tikt op <b>Ik neem het!</b>. Regel het betalen en doorsturen daarna samen.</p>
       </Q>
 
-      <h2>⭐ Jouw pagina</h2>
+      <h2>⭐ Beoordelen</h2>
+      <Q q="Hoe geef ik een concert een cijfer?">
+        <p>Open een concert dat geweest is en tik bij <b>Hoe was het?</b> op 1 tot 5 sterren. Daarna kun je er een korte zin bij schrijven. Oudere concerten beoordeel je bij <b>Al gezien</b>. De dag na een concert vraagt de app het je ook met een melding.</p>
+      </Q>
+      <Q q="Wie ziet mijn cijfer?">
+        <p>De hele groep. Op de concertpagina staan ieders sterren en reviews, met het groepsgemiddelde. Je beste concerten staan bij <b>Jouw toppers</b> op je Ik-pagina.</p>
+      </Q>
+      <Q q='Wat betekent "★★★★★ van Joost" in de radar?'>
+        <p>Iemand uit de groep gaf die band eerder 4 of 5 sterren. Een goede tip dus.</p>
+      </Q>
+
+      <h2>🙋 Jouw pagina</h2>
       <Q q="Wat doen favoriete artiesten?">
         <p>Zet op je Ik-pagina je favoriete artiesten. Komt er een concert van een van hen in de app, dan krijg jij een eigen melding, en de Concertradar zoekt er gericht naar.</p>
+      </Q>
+      <Q q="Kan ik favorieten van anderen overnemen?">
+        <p>Ja. Op je Ik-pagina staat <b>Favorieten van de rest</b>. Tik op ＋ bij een artiest en hij staat ook bij jouw favorieten. Hoe je een naam spelt maakt niet uit: "nick cave" en "Nick Cave" tellen als één.</p>
       </Q>
       <Q q="Hoe zet ik concerten die ik al gezien heb erin?">
         <p>Ga naar <b>Al gezien</b>. Heb je een setlist.fm-account, vul dan je gebruikersnaam in: al je "I was there"-concerten komen erin en worden elke dag bijgewerkt. Je kunt ook zoeken op artiest, jaar en stad en op <b>Ik was erbij</b> tikken, of het met de hand toevoegen. Concerten waar je via de app een kaartje voor had, komen er na afloop vanzelf bij. Bij <b>Samen gezien</b> zie je met wie je het vaakst ging.</p>
@@ -101,6 +130,7 @@ export default async function Faq() {
           <li>🎟️ Een presale of voorverkoop start <b>binnen 7 dagen</b>.</li>
           <li>⏰ <b>Vandaag start de verkoop</b> van een concert waar mensen mee willen en nog niemand kaartjes heeft. Wie kaarten kan halen, krijgt de oproep.</li>
           <li>📅 <b>Een week voor het concert</b>: reminder met wie er een kaartje heeft. Zijn er kaartjes over, dan krijgt de rest een seintje.</li>
+          <li>🤘 <b>De dag na het concert</b>: "Hoe was het?", als je er een kaartje voor had of Ik ga! zei.</li>
         </ul>
         <p><b>Rond 18:00</b>, na de radar:</p>
         <ul>
@@ -113,6 +143,7 @@ export default async function Faq() {
           <li>🔁 Iemand kan niet en zet een kaartje over.</li>
           <li>✅ Iemand neemt jouw kaartje over.</li>
           <li>🎸 Iemand zet een nieuw concert op de lijst.</li>
+          <li>🔐 Een nieuw apparaat wil inloggen met jouw naam. Keur alleen goed als jij het zelf bent.</li>
         </ul>
         <p className="small mute">Van je eigen acties krijg je geen melding, en elke melding komt maar één keer. Op je Ik-pagina kun je bij <b>Welke meldingen wil je krijgen?</b> elke soort apart aan- of uitzetten.</p>
       </Q>
@@ -130,8 +161,24 @@ export default async function Faq() {
 
       <h2>🔒 Privacy</h2>
       <Q q="Wie ziet wat?">
-        <p>Alleen mensen met de groepslink kunnen in de app. Binnen de groep ziet iedereen wie er meegaat, wie welk kaartje heeft, ieders favorieten en wie samen naar concerten ging. Je persoonlijke link en je agenda-link zijn van jou alleen: deel die niet.</p>
+        <p>Alleen mensen met de groepslink kunnen in de app. Binnen de groep ziet iedereen wie er meegaat, wie welk kaartje heeft, ieders favorieten en wie samen naar concerten ging. Je persoonlijke link, je koppelcodes en je agenda-link zijn van jou alleen: deel die niet.</p>
       </Q>
+      <Q q="Blijven mijn gegevens bewaard als de app wordt bijgewerkt?">
+        <p>Ja. Bij updates komt er alleen iets bij. Je aanmeldingen, kaartjes, favorieten, cijfers en concerthistorie blijven staan.</p>
+      </Q>
+      <Q q="Iemand anders probeert in te loggen met mijn naam">
+        <p>Tik op <b>Weigeren</b>. Bij <b>Ik › Apparaten</b> zie je waar je bent ingelogd en kun je een onbekend apparaat afmelden.</p>
+      </Q>
+
+      <h2 id="nieuw">✨ Wat is nieuw</h2>
+      <ul className="changelog">
+        {CHANGELOG.map((d) => (
+          <li key={d.date}>
+            <b>{new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d.date + 'T12:00:00Z'))}</b>
+            <ul>{d.items.map((t) => <li key={t}>{t}</li>)}</ul>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

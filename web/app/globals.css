@@ -162,3 +162,9 @@ details[open] summary::before{content:"▾ "}
 .err{color:var(--hot);font-size:.9em}
 .pulse{font-size:44px;text-align:center;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.15);opacity:.6}}
+
+.changelog{list-style:none;padding:0;margin:0}
+.changelog>li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.changelog>li>b{color:var(--sun)}
+.changelog ul{margin:6px 0 0;padding-left:18px}
+.changelog ul li{margin:3px 0}
