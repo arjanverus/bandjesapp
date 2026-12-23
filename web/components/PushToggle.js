@@ -9,7 +9,7 @@ function b64ToUint8(b64) {
 }
 
 /** Meldingen aan/uit, met uitleg voor iPhone als de app nog niet op het beginscherm staat. */
-export default function PushToggle({ vapidKey }) {
+export default function PushToggle({ vapidKey, hideWhenOn = false }) {
   const [state, setState] = useState('laden') // laden | ios-installeren | niet-ondersteund | uit | aan | geweigerd | bezig
   const [msg, setMsg] = useState('')
   const [os, setOs] = useState('') // ios | android | anders
@@ -84,6 +84,7 @@ export default function PushToggle({ vapidKey }) {
   }
 
   if (!vapidKey || state === 'laden') return null
+  if (hideWhenOn && state === 'aan' && !msg) return null
   return (
     <section className="panel push">
       {state === 'ios-installeren' && (

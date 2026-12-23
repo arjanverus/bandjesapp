@@ -4,7 +4,7 @@ import { fmtDateTime, today } from '@/lib/format'
 import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
-import { allFavorites, fansOf } from '@/lib/favorites'
+import { allFavorites, fansOf, norm } from '@/lib/favorites'
 import { ensureGuests } from '@/lib/guests'
 
 export const dynamic = 'force-dynamic'
@@ -52,7 +52,8 @@ const FILTERS = [
 ]
 
 export default async function Home({ searchParams }) {
-  const { filter = 'alles' } = await searchParams
+  const { filter = 'alles', q: rawQ = '' } = await searchParams
+  const q = String(rawQ).trim().slice(0, 60)
   const me = await requireMember()
   await ensureGuests()
   const rows = await sql`
@@ -97,21 +98,31 @@ export default async function Home({ searchParams }) {
     verkoop: rows.filter((c) => c.sale_start && new Date(c.sale_start) > now),
     gaan: mine,
   }
+  const nq = norm(q)
+  const hit = (c) => !nq || norm([c.artist, c.venue, c.city, c.why, c.note].filter(Boolean).join(' ')).includes(nq)
   const active = pick[filter] ? filter : 'alles'
-  const count = (k) => (k === 'alles' ? rows.length : pick[k].length)
+  const count = (k) => (k === 'alles' ? rows : pick[k]).filter(hit).length
+  const qs = (k) => { const u = new URLSearchParams(); if (k !== 'alles') u.set('filter', k); if (q) u.set('q', q); const s = u.toString(); return s ? `/?${s}` : '/' }
 
   const bar = (
+    <>
+    <form className="search" action="/" role="search">
+      {active !== 'alles' && <input type="hidden" name="filter" value={active} />}
+      <input type="search" name="q" defaultValue={q} placeholder="Zoek artiest, zaal of stad" aria-label="Zoeken" enterKeyHint="search" />
+      {q && <a href={active === 'alles' ? '/' : `/?filter=${active}`} aria-label="Wis zoekopdracht">✕</a>}
+    </form>
     <nav className="filters" aria-label="Filter">
       {FILTERS.map(([k, label]) => (
-        <a key={k} href={k === 'alles' ? '/' : `/?filter=${k}`} className={`${k === active ? 'on' : ''}${k === 'favorieten' && count(k) ? ' gold' : ''}`}>
+        <a key={k} href={qs(k)} className={`${k === active ? 'on' : ''}${k === 'favorieten' && count(k) ? ' gold' : ''}`}>
           {label}{k !== 'alles' ? <span>{count(k)}</span> : null}
         </a>
       ))}
     </nav>
+    </>
   )
 
-  if (active !== 'alles') {
-    const list = pick[active]
+  if (active !== 'alles' || q) {
+    const list = (active === 'alles' ? rows : pick[active]).filter(hit)
     return (
       <>
         <p className="kicker">Concert Radar 📡</p>
@@ -120,7 +131,7 @@ export default async function Home({ searchParams }) {
         {list.length ? list.map((c) => <Ticket key={c.id} c={c} />) : (
           <p className="empty">{active === 'favorieten'
             ? <>Nog geen concerten van je favorieten. Tik bij een concert op ☆ Favoriet, of zet ze op je <a href="/ik">Ik-pagina</a>.</>
-            : 'Niets gevonden met dit filter.'}</p>
+            : q ? `Niets gevonden voor "${q}". Staat het er nog niet in? Voeg het toe via ＋ Toevoegen.` : 'Niets gevonden met dit filter.'}</p>
         )}
       </>
     )
@@ -130,7 +141,7 @@ export default async function Home({ searchParams }) {
     <>
       <p className="kicker">Hoi {me.name} 👋 · Concert Radar 📡</p>
       <h1>Waar gaan we heen?</h1>
-      <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} />
+      <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} hideWhenOn />
       {bar}
 
       {next && (

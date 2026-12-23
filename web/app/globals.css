@@ -135,3 +135,8 @@ details[open] summary::before{content:"▾ "}
 .filters a.on{background:linear-gradient(135deg,var(--hot),var(--sun));border-color:transparent;color:#1a0b14}
 .filters a.on span{color:#1a0b14}
 .ticket.fav{box-shadow:0 0 0 1.5px var(--sun),0 10px 30px -12px rgba(255,180,0,.45)}
+.search{position:relative;margin:14px 0 0}
+.search input{width:100%;font:inherit;font-size:16px;padding:12px 40px 12px 40px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);-webkit-appearance:none}
+.search::before{content:"🔎";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.8}
+.search a{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);text-decoration:none;font-weight:700}
+.search input::-webkit-search-cancel-button{display:none}
