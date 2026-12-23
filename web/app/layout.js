@@ -23,8 +23,10 @@ export default function RootLayout({ children }) {
         <main>{children}</main>
         <nav className="tabs" aria-label="Menu">
           <a href="/"><span aria-hidden>🎫</span>Agenda</a>
+          <a href="/ik/concerten"><span aria-hidden>🎤</span>Al gezien</a>
           <a href="/nieuw" className="plus"><span aria-hidden>＋</span>Toevoegen</a>
           <a href="/ik"><span aria-hidden>🙋</span>Ik</a>
+          <a href="/faq"><span aria-hidden>💬</span>Hulp</a>
         </nav>
         <RegisterSW />
       </body>
