@@ -129,3 +129,7 @@ alter table rsvps add column if not exists guests int not null default 0;
 alter table rsvps add column if not exists guest_names text;
 alter table tickets add column if not exists guest boolean not null default false;
 alter table tickets add column if not exists guest_name text;
+
+-- Meldingen per soort uitzetten + dagelijkse radar-samenvatting (de app maakt dit ook zelf aan)
+alter table members add column if not exists notify_off text[] not null default '{}';
+alter table concerts add column if not exists radar_notified_at timestamptz;

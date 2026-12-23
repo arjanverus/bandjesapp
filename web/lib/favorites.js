@@ -65,3 +65,23 @@ export async function notifyFavorites({ except } = {}) {
   await sql`update concerts set fav_checked_at = now() where id in ${sql(fresh.map((c) => c.id))}`
   return { checked: fresh.length, sent }
 }
+
+/** Eén samenvatting per dag van nieuwe radarconcerten (na de import). */
+export async function notifyRadarDigest() {
+  await sql`alter table concerts add column if not exists radar_notified_at timestamptz`
+  const fresh = await sql`
+    select id, artist from concerts
+    where source = 'concertradar' and radar_notified_at is null and not hidden
+      and created_at > now() - interval '2 days' and date >= ${today()}
+    order by created_at, artist`
+  if (!fresh.length) return { sent: 0 }
+  const names = fresh.map((c) => c.artist)
+  const list = names.length > 4 ? `${names.slice(0, 4).join(', ')} en nog ${names.length - 4}` : names.join(', ').replace(/, ([^,]*)$/, ' en $1')
+  const r = await push('all', {
+    title: `📡 ${fresh.length} nieuw${fresh.length === 1 ? ' concert' : 'e concerten'} op de radar`,
+    body: `${list}. Zin in?`,
+    url: fresh.length === 1 ? concertUrl(fresh[0].id) : '/?filter=nieuw', tag: 'radar'
+  })
+  await sql`update concerts set radar_notified_at = now() where id in ${sql(fresh.map((c) => c.id))}`
+  return { concerts: fresh.length, sent: r.sent || 0 }
+}

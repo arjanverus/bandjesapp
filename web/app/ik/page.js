@@ -7,7 +7,8 @@ import { feedToken } from '@/lib/ics'
 import { historyStats, syncAppConcerts } from '@/lib/history'
 import { Face } from '@/components/Faces'
 import PushToggle from '@/components/PushToggle'
-import { addFavorite, removeFavorite, setHome } from '../actions'
+import { addFavorite, removeFavorite, setHome, setNotifyPrefs } from '../actions'
+import { KINDS, ensurePushTable } from '@/lib/push'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,8 @@ export default async function Ik() {
 
   await sql`alter table members add column if not exists city text`
   await sql`alter table members add column if not exists max_travel int`
-  const [home] = await sql`select city, max_travel from members where id = ${me.id}`
+  await ensurePushTable()
+  const [home] = await sql`select city, max_travel, notify_off from members where id = ${me.id}`
   await syncAppConcerts(me.id)
   const stats = await historyStats(me.id)
   const favSuggest = stats.top.filter((t) => !mine.has(norm(t.artist))).slice(0, 5)
@@ -125,6 +127,18 @@ export default async function Ik() {
 
       <h2>Meldingen</h2>
       <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} />
+      <details>
+        <summary>Welke meldingen wil je krijgen?</summary>
+        <form action={setNotifyPrefs} className="panel">
+          {KINDS.map(([k, label, uitleg]) => (
+            <label key={k} className="check" style={{ alignItems: 'flex-start' }}>
+              <input type="checkbox" name="on" value={k} defaultChecked={!(home?.notify_off || []).includes(k)} />
+              <span><b>{label}</b><br /><span className="small mute">{uitleg}</span></span>
+            </label>
+          ))}
+          <button className="primary" type="submit">Bewaar</button>
+        </form>
+      </details>
 
       <h2>In je agenda 📅</h2>
       <section className="panel">

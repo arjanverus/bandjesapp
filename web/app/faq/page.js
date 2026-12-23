@@ -99,7 +99,11 @@ export default async function Faq() {
           <li>🎟️ Een presale of voorverkoop start <b>binnen 7 dagen</b>.</li>
           <li>⏰ <b>Vandaag start de verkoop</b> van een concert waar mensen mee willen en nog niemand kaartjes heeft. Wie kaarten kan halen, krijgt de oproep.</li>
           <li>📅 <b>Een week voor het concert</b>: reminder met wie er een kaartje heeft. Zijn er kaartjes over, dan krijgt de rest een seintje.</li>
-          <li>⭐ Er is een nieuw concert van een van <b>jouw favorieten</b> (ook rond 18:00).</li>
+        </ul>
+        <p><b>Rond 18:00</b>, na de radar:</p>
+        <ul>
+          <li>⭐ Er is een nieuw concert van een van <b>jouw favorieten</b>.</li>
+          <li>📡 Eén <b>samenvatting</b> als de radar nieuwe concerten vond.</li>
         </ul>
         <p><b>Meteen</b>, als iemand iets doet:</p>
         <ul>
@@ -108,7 +112,7 @@ export default async function Faq() {
           <li>✅ Iemand neemt jouw kaartje over.</li>
           <li>🎸 Iemand zet een nieuw concert op de lijst.</li>
         </ul>
-        <p className="small mute">Van je eigen acties krijg je geen melding, en elke melding komt maar één keer.</p>
+        <p className="small mute">Van je eigen acties krijg je geen melding, en elke melding komt maar één keer. Op je Ik-pagina kun je bij <b>Welke meldingen wil je krijgen?</b> elke soort apart aan- of uitzetten.</p>
       </Q>
       <Q q="Hoe zet ik meldingen aan?">
         <p>Ga naar je Ik-pagina en tik bij Meldingen op <b>Zet aan</b>, en sta het toe. Met <b>Test</b> krijg je meteen een proefmelding. Op de iPhone moet de app eerst op je beginscherm staan.</p>

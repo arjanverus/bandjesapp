@@ -298,3 +298,13 @@ export async function toggleFavorite(formData) {
   revalidatePath('/ik'); revalidatePath('/')
   if (concert) revalidatePath(`/c/${concert}`)
 }
+
+export async function setNotifyPrefs(formData) {
+  const me = await requireMember()
+  const { KINDS, ensurePushTable } = await import('@/lib/push')
+  await ensurePushTable()
+  const on = new Set(formData.getAll('on').map(String))
+  const off = KINDS.map(([k]) => k).filter((k) => !on.has(k))
+  await sql`update members set notify_off = ${off} where id = ${me.id}`
+  revalidatePath('/ik')
+}
