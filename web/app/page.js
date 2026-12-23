@@ -29,6 +29,7 @@ function Ticket({ c }) {
         {c.why && !c.going_names.length && <span className="why" style={{ display: 'block' }}>{c.why}</span>}
         <span className="row">
           {c.my_status === 'mee' && <span className="chip hot">Jij gaat!</span>}
+          {c.is_new && <span className="chip ok">✨ Nieuw{c.added_by_name ? ` · ${c.added_by_name}` : c.source === 'concertradar' ? ' · radar' : ''}</span>}
           {c.my_fav && <span className="chip warn">⭐ Favoriet</span>}
           {!c.my_fav && fans.length > 0 && <span className="chip">⭐ {fans.length === 1 ? fans[0] : `${fans.length} fans`}</span>}
           {c.my_ticket && <span className="chip ok">🎫 Kaartje</span>}
@@ -49,6 +50,9 @@ export default async function Home() {
       coalesce((select array_agg(m.name order by r.updated_at) from rsvps r join members m on m.id = r.member_id
                 where r.concert_id = c.id and r.status = 'mee'), '{}') as going_names,
       (select count(*)::int from rsvps r where r.concert_id = c.id and r.status = 'misschien') as maybe,
+      (select name from members m where m.id = c.added_by) as added_by_name,
+      (case when coalesce(c.source, '') = 'concertradar' then c.created_at > now() - interval '3 days'
+            else c.created_at > now() - interval '7 days' end) as is_new,
       (select coalesce(sum(r.guests), 0)::int from rsvps r where r.concert_id = c.id and r.status = 'mee') as guests,
       (select count(*)::int from tickets t where t.concert_id = c.id) as tickets,
       (select count(*)::int from tickets t where t.concert_id = c.id and t.spare) as spare,
@@ -71,8 +75,10 @@ export default async function Home() {
   const next = mine[0] || group[0]
   const soon = rows.filter((c) => !group.includes(c) && c.sale_start && new Date(c.sale_start) > now)
     .sort((a, b) => new Date(a.sale_start) - new Date(b.sale_start))
-  const favRows = rows.filter((c) => c.my_fav && !group.includes(c) && !soon.includes(c))
-  const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c) && !favRows.includes(c))
+  const fresh = rows.filter((c) => c.is_new && !group.includes(c) && !soon.includes(c))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+  const favRows = rows.filter((c) => c.my_fav && !group.includes(c) && !soon.includes(c) && !fresh.includes(c))
+  const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c) && !fresh.includes(c) && !favRows.includes(c))
 
   return (
     <>
@@ -97,6 +103,9 @@ export default async function Home() {
 
       <h2>Binnenkort in de verkoop</h2>
       {soon.length ? soon.map((c) => <Ticket key={c.id} c={c} />) : <p className="empty">Geen verkoopstarts op de planning.</p>}
+
+      <h2>Nieuw toegevoegd</h2>
+      {fresh.length ? fresh.map((c) => <Ticket key={c.id} c={c} />) : <p className="empty">Deze week nog niets nieuws. Zelf iets gezien? Tik op ＋ Toevoegen.</p>}
 
       {favRows.length > 0 && (
         <>
