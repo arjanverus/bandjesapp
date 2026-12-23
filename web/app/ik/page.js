@@ -134,10 +134,20 @@ export default async function Ik() {
       {others.length > 0 && (
         <>
           <h2>Favorieten van de rest</h2>
+          <p className="small mute" style={{ marginTop: -6 }}>Tik op ＋ om een artiest ook als jouw favoriet te bewaren.</p>
           <ul className="favs">
-            {others.map((o) => (
+            {[...others].sort((a, b) => mine.has(norm(a.artist)) - mine.has(norm(b.artist))).map((o) => mine.has(norm(o.artist)) ? (
               <li key={o.artist} style={{ background: 'rgba(255,255,255,.06)', borderColor: 'rgba(255,255,255,.12)', paddingRight: 12 }} title={o.names.join(', ')}>
-                {o.artist}<span className="small mute" style={{ fontWeight: 400 }}>&nbsp;· {o.names.join(', ')}</span>
+                ✓ {o.artist}<span className="small mute" style={{ fontWeight: 400 }}>&nbsp;· {o.names.join(', ')} en jij</span>
+              </li>
+            ) : (
+              <li key={o.artist} className="adopt" style={{ padding: 0, background: 'rgba(255,255,255,.06)', borderColor: 'rgba(255,255,255,.12)' }}>
+                <form action={addFavorite}>
+                  <input type="hidden" name="artist" value={o.artist} />
+                  <button type="submit" aria-label={`${o.artist} ook als favoriet`} title="Ook mijn favoriet">
+                    <span className="plus">＋</span>{o.artist}<span className="small mute" style={{ fontWeight: 400 }}>&nbsp;· {o.names.join(', ')}</span>
+                  </button>
+                </form>
               </li>
             ))}
           </ul>

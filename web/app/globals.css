@@ -147,3 +147,7 @@ details[open] summary::before{content:"▾ "}
 .review{display:flex;gap:8px;margin-top:8px}
 .review input{flex:1;padding:8px 12px!important;font-size:15px!important}
 .rated{color:var(--sun);letter-spacing:1px}
+
+.favs li.adopt button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 4px; padding: 6px 12px; font: inherit; color: inherit; }
+.favs li.adopt .plus { color: var(--sun); font-weight: 700; }
+.favs li.adopt:active { transform: scale(.97); }
