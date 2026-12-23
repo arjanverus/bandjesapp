@@ -4,6 +4,9 @@ import { requireMember } from '@/lib/auth'
 import { fmtDateTime } from '@/lib/format'
 import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
 import { Suspense } from 'react'
+import Stars, { starText } from '@/components/Stars'
+import { ensureHistory, showKey } from '@/lib/history'
+import { rateShow } from '../../actions'
 import Faces, { Face } from '@/components/Faces'
 import { allFavorites, fansOf } from '@/lib/favorites'
 import { ensureGuests, withGuests } from '@/lib/guests'
@@ -49,6 +52,16 @@ export default async function Concert({ params }) {
   let host = ''
   try { host = c.link ? new URL(c.link).hostname.replace(/^www\./, '') : '' } catch {}
   const past = c.date < new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)
+  let ratings = [], myRating = null, wasThere = false
+  if (past) {
+    await ensureHistory()
+    ratings = await sql`select a.rating, a.review, a.member_id, m.name from attended a join members m on m.id = a.member_id
+      where a.key = ${showKey(c.artist, c.date)} order by a.rating desc nulls last, m.name`
+    myRating = ratings.find((r) => r.member_id === me.id) || null
+    wasThere = !!myRating || holderIds.has(me.id) || mine?.status === 'mee'
+  }
+  const rated = ratings.filter((r) => r.rating)
+  const avg = rated.length ? rated.reduce((n, r) => n + r.rating, 0) / rated.length : 0
 
   return (
     <>
@@ -71,6 +84,37 @@ export default async function Concert({ params }) {
           </div>
         </div>
       </section>
+
+      {past && (
+        <section className="panel" style={{ marginTop: 18 }}>
+          <h2 style={{ marginTop: 0 }}>Hoe was het? {rated.length > 0 && <span className="rated" style={{ fontSize: '.7em' }}>{avg.toFixed(1)} ★</span>}</h2>
+          {wasThere ? (
+            <>
+              <Stars value={myRating?.rating || 0} concert={c.id} size={34} />
+              {myRating?.rating ? (
+                <form action={rateShow} className="review">
+                  <input type="hidden" name="concert" value={c.id} />
+                  <input type="text" name="review" defaultValue={myRating.review || ''} placeholder="Wat vond je ervan? (optioneel)" maxLength={280} />
+                  <button className="link" type="submit">Bewaar</button>
+                </form>
+              ) : <p className="small mute" style={{ margin: '6px 0 0' }}>Tik op de sterren om je cijfer te geven.</p>}
+            </>
+          ) : <p className="small mute" style={{ margin: 0 }}>Was je erbij? Zet het in <a href="/ik/concerten">Al gezien</a> en geef je cijfer.</p>}
+          {rated.filter((r) => r.member_id !== me.id).length > 0 && (
+            <ul className="people" style={{ marginTop: 12 }}>
+              {rated.filter((r) => r.member_id !== me.id).map((r) => (
+                <li key={r.member_id}>
+                  <span className="who" style={{ display: 'block' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Face name={r.name} />{r.name}</span>
+                    {r.review && <span className="small" style={{ display: 'block', fontWeight: 400, marginLeft: 38, fontStyle: 'italic' }}>“{r.review}”</span>}
+                  </span>
+                  <span className="rated">{starText(r.rating)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {c.why && <p className="why-big">“{c.why}”</p>}
       {fans.length > 0 && (

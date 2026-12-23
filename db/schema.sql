@@ -133,3 +133,9 @@ alter table tickets add column if not exists guest_name text;
 -- Meldingen per soort uitzetten + dagelijkse radar-samenvatting (de app maakt dit ook zelf aan)
 alter table members add column if not exists notify_off text[] not null default '{}';
 alter table concerts add column if not exists radar_notified_at timestamptz;
+
+-- Beoordelen (de app maakt dit ook zelf aan)
+alter table attended add column if not exists rating int;
+alter table attended add column if not exists review text;
+alter table attended add column if not exists rated_at timestamptz;
+alter table concerts add column if not exists review_asked_at timestamptz;

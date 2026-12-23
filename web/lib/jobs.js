@@ -107,6 +107,27 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
     await sql`update concerts set reminder_at = now() where id = ${c.id}`
     done.reminders++
   }
+  // 4b. De dag na een concert: "Hoe was het?" voor wie er was.
+  await sql`alter table concerts add column if not exists review_asked_at timestamptz`
+  const yesterday = new Date(now.getTime() - 24 * 3600 * 1000)
+  const done_shows = await sql`select * from concerts c where c.review_asked_at is null and c.date = ${day(yesterday)}::date`
+  done.reviews = 0
+  for (const c of done_shows) {
+    const who = await sql`
+      select distinct member_id from (
+        select holder_id as member_id from tickets where concert_id = ${c.id} and not spare and not guest and holder_id is not null
+        union select member_id from rsvps where concert_id = ${c.id} and status = 'mee') x`
+    if (who.length) {
+      await send(who.map((w) => w.member_id), {
+        title: `🤘 Hoe was ${c.artist}?`,
+        body: 'Geef je cijfer en lees wat de rest ervan vond.',
+        url: concertUrl(c.id), tag: `review-${c.id}`
+      })
+      done.reviews++
+    }
+    await sql`update concerts set review_asked_at = now() where id = ${c.id}`
+  }
+
   // 5. Nieuwe concerten van iemands favoriete artiest.
   done.favorites = (await notifyFavorites()).sent
 

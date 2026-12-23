@@ -29,6 +29,9 @@ export async function ensureHistory() {
     primary key (member_id, key))`
   await sql`alter table members add column if not exists setlistfm_user text`
   await sql`alter table members add column if not exists setlistfm_synced_at timestamptz`
+  await sql`alter table attended add column if not exists rating int`
+  await sql`alter table attended add column if not exists review text`
+  await sql`alter table attended add column if not exists rated_at timestamptz`
   ready = true
 }
 
@@ -127,4 +130,18 @@ export async function historyStats(memberId) {
     join members m on m.id = b.member_id
     where a.member_id = ${memberId} group by m.id, m.name order by n desc, m.name limit 8`
   return { total, first, top, together }
+}
+
+/** Beste cijfer per artiest binnen de groep: Map(artiest-norm -> { rating, name, n }). */
+export async function groupRatings() {
+  await ensureHistory()
+  const rows = await sql`
+    select split_part(a.key, '|', 1) as k, a.rating, m.name from attended a join members m on m.id = a.member_id
+    where a.rating is not null order by a.rating desc, a.rated_at desc`
+  const map = new Map()
+  for (const r of rows) {
+    if (!map.has(r.k)) map.set(r.k, { rating: r.rating, name: r.name, n: 0, sum: 0 })
+    const x = map.get(r.k); x.n++; x.sum += r.rating
+  }
+  return map
 }

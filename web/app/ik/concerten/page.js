@@ -3,7 +3,8 @@ import { requireMember } from '@/lib/auth'
 import { ensureHistory, syncAppConcerts, searchShows, hasSetlistKey, showKey } from '@/lib/history'
 import Faces from '@/components/Faces'
 import SetlistLink from '@/components/SetlistLink'
-import { addAttended, removeAttended } from '../../actions'
+import { addAttended, removeAttended, rateShow } from '../../actions'
+import Stars from '@/components/Stars'
 
 export const dynamic = 'force-dynamic'
 
@@ -94,6 +95,14 @@ export default async function MijnConcerten({ searchParams }) {
                   {r.url ? <a href={r.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>{r.artist}</a> : r.artist}
                   <span className="small mute" style={{ display: 'block', fontWeight: 400 }}>{fmt(r.d)} · {r.venue}{r.city ? `, ${r.city}` : ''}</span>
                   {r.with_names.length > 0 && <span style={{ display: 'block', marginTop: 4 }}><Faces names={r.with_names} label={`met ${r.with_names.join(', ')}`} max={4} /></span>}
+                  <span style={{ display: 'block', marginTop: 6 }}><Stars value={r.rating || 0} keyId={r.key} size={22} /></span>
+                  {r.rating ? (
+                    <form action={rateShow} className="review">
+                      <input type="hidden" name="key" value={r.key} />
+                      <input type="text" name="review" defaultValue={r.review || ''} placeholder="Wat vond je ervan? (optioneel)" maxLength={280} />
+                      <button className="link" type="submit">Bewaar</button>
+                    </form>
+                  ) : null}
                 </span>
                 <form action={removeAttended}><input type="hidden" name="key" value={r.key} /><button className="link" aria-label="Verwijderen">×</button></form>
               </li>

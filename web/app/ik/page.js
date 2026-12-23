@@ -5,6 +5,7 @@ import { fmtDate, today } from '@/lib/format'
 import { ensureFavorites, matches, norm } from '@/lib/favorites'
 import { feedToken } from '@/lib/ics'
 import { historyStats, syncAppConcerts } from '@/lib/history'
+import { starText } from '@/components/Stars'
 import { Face } from '@/components/Faces'
 import PushToggle from '@/components/PushToggle'
 import { addFavorite, removeFavorite, setHome, setNotifyPrefs } from '../actions'
@@ -31,6 +32,7 @@ export default async function Ik() {
   const [home] = await sql`select city, max_travel, notify_off from members where id = ${me.id}`
   await syncAppConcerts(me.id)
   const stats = await historyStats(me.id)
+  const toppers = await sql`select artist, date::text as d, venue, rating, review from attended where member_id = ${me.id} and rating is not null order by rating desc, date desc limit 5`
   const favSuggest = stats.top.filter((t) => !mine.has(norm(t.artist))).slice(0, 5)
 
   const h = await headers()
@@ -48,6 +50,23 @@ export default async function Ik() {
         {stats.top.length > 0 && <span className="meta">{stats.top.slice(0, 3).map((t) => `${t.n}× ${t.artist}`).join(' · ')}</span>}
         <span className="meta" style={{ marginTop: 8, fontWeight: 700 }}>{stats.total ? 'Bekijk en vul aan →' : 'Voeg je concerten toe, ook via setlist.fm →'}</span>
       </a>
+
+      {toppers.length > 0 && (
+        <>
+          <h2>Jouw toppers 🏆</h2>
+          <ul className="people panel">
+            {toppers.map((t) => (
+              <li key={t.artist + t.d}>
+                <span className="who" style={{ display: 'block' }}>{t.artist}
+                  <span className="small mute" style={{ display: 'block', fontWeight: 400 }}>{new Intl.DateTimeFormat('nl-NL', { month: 'short', year: 'numeric' }).format(new Date(t.d + 'T12:00:00Z'))}{t.venue ? ` · ${t.venue}` : ''}</span>
+                  {t.review && <span className="small" style={{ display: 'block', fontWeight: 400, fontStyle: 'italic' }}>“{t.review}”</span>}
+                </span>
+                <span className="rated">{starText(t.rating)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {stats.together.length > 0 && (
         <>

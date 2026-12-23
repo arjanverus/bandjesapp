@@ -5,6 +5,7 @@ import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
 import LazyList from '@/components/LazyList'
+import { groupRatings } from '@/lib/history'
 import { allFavorites, fansOf, norm } from '@/lib/favorites'
 import { ensureGuests } from '@/lib/guests'
 
@@ -30,6 +31,7 @@ function Ticket({ c }) {
         {c.why && !c.going_names.length && <span className="why" style={{ display: 'block' }}>{c.why}</span>}
         <span className="row">
           {c.my_status === 'mee' && <span className="chip hot">Jij gaat!</span>}
+          {c.gr && c.gr.rating >= 4 && <span className="chip warn">{'★'.repeat(c.gr.rating)} van {c.gr.name}</span>}
           {c.is_new && <span className="chip ok">✨ Nieuw{c.added_by_name ? ` · ${c.added_by_name}` : c.source === 'concertradar' ? ' · radar' : ''}</span>}
           {c.my_fav && <span className="chip warn">⭐ Favoriet</span>}
           {!c.my_fav && fans.length > 0 && <span className="chip">⭐ {fans.length === 1 ? fans[0] : `${fans.length} fans`}</span>}
@@ -75,7 +77,9 @@ export default async function Home({ searchParams }) {
     order by c.date`
 
   const favs = await allFavorites()
+  const gr = await groupRatings()
   for (const c of rows) {
+    c.gr = gr.get(norm(c.artist)) || null
     const f = fansOf(c.artist, favs)
     c.my_fav = f.some((x) => x.id === me.id)
     c.fans = f.filter((x) => x.id !== me.id).map((x) => x.name)

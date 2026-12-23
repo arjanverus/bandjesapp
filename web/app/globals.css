@@ -140,3 +140,10 @@ details[open] summary::before{content:"▾ "}
 .search::before{content:"🔎";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.8}
 .search a{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--mute);text-decoration:none;font-weight:700}
 .search input::-webkit-search-cancel-button{display:none}
+/* Beoordelen */
+.stars{display:inline-flex;gap:2px;margin:0}
+.stars button{background:none;border:0;box-shadow:none;padding:0 2px;line-height:1;color:rgba(255,255,255,.22);cursor:pointer}
+.stars button.on{color:var(--sun);text-shadow:0 0 12px rgba(255,180,0,.45)}
+.review{display:flex;gap:8px;margin-top:8px}
+.review input{flex:1;padding:8px 12px!important;font-size:15px!important}
+.rated{color:var(--sun);letter-spacing:1px}

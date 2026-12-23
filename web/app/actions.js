@@ -308,3 +308,29 @@ export async function setNotifyPrefs(formData) {
   await sql`update members set notify_off = ${off} where id = ${me.id}`
   revalidatePath('/ik')
 }
+
+/** Cijfer (1-5) en korte review voor een concert dat je zag. */
+export async function rateShow(formData) {
+  const me = await requireMember()
+  const { ensureHistory, saveAttended, showKey } = await import('@/lib/history')
+  await ensureHistory()
+  const r = Number(formData.get('rating'))
+  const rating = r >= 1 && r <= 5 ? Math.round(r) : null
+  const review = formData.has('review') ? (String(formData.get('review') || '').trim().slice(0, 280) || null) : undefined
+  let key = String(formData.get('key') || '')
+  const concertId = String(formData.get('concert') || '')
+  if (!key && concertId) {
+    // Vanaf de concertpagina: zorg dat het concert in je "Al gezien" staat.
+    const [c] = await sql`select id, artist, date::text as date, venue, city from concerts where id = ${concertId}`
+    if (!c) return
+    await saveAttended(me.id, c, 'app', c.id)
+    key = showKey(c.artist, c.date)
+  }
+  if (review === undefined) {
+    await sql`update attended set rating = coalesce(${rating}, rating), rated_at = now() where member_id = ${me.id} and key = ${key}`
+  } else {
+    await sql`update attended set rating = coalesce(${rating}, rating), review = ${review}, rated_at = now() where member_id = ${me.id} and key = ${key}`
+  }
+  revalidatePath('/ik'); revalidatePath('/ik/concerten'); revalidatePath('/')
+  if (concertId) revalidatePath(`/c/${concertId}`)
+}
