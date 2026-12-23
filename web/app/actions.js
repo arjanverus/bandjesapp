@@ -279,3 +279,22 @@ export async function setHome(formData) {
   await sql`update members set city = ${city}, max_travel = ${mt} where id = ${me.id}`
   revalidatePath('/ik')
 }
+
+/** Ster op de concertpagina: artiest als favoriet aan/uit, los van meegaan. */
+export async function toggleFavorite(formData) {
+  const me = await requireMember()
+  await ensureFavorites()
+  const { matches } = await import('@/lib/favorites')
+  const artist = String(formData.get('artist') || '').trim().slice(0, 80)
+  const concert = String(formData.get('concert') || '')
+  if (norm(artist).length < 2) return
+  const mine = await sql`select artist, norm from favorites where member_id = ${me.id}`
+  const hit = mine.filter((f) => matches(artist, f.artist))
+  if (hit.length) {
+    await sql`delete from favorites where member_id = ${me.id} and norm in ${sql(hit.map((f) => f.norm))}`
+  } else {
+    await sql`insert into favorites (member_id, artist, norm) values (${me.id}, ${artist}, ${norm(artist)}) on conflict do nothing`
+  }
+  revalidatePath('/ik'); revalidatePath('/')
+  if (concert) revalidatePath(`/c/${concert}`)
+}

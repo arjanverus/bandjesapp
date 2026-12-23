@@ -123,3 +123,6 @@ details[open] summary::before{content:"▾ "}
 .faq ol,.faq ul{padding-left:1.2em;margin:6px 0}
 .faq li{margin:4px 0}
 .faq h2{margin-top:28px}
+.hero .favstar{position:absolute;top:16px;right:16px;margin:0}
+.hero .favstar button{background:rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);color:#fff;padding:6px 14px;border-radius:999px;font-size:14px;font-weight:700;box-shadow:none}
+.hero .favstar button.on{background:var(--sun);color:#1a0b14;border-color:var(--sun)}

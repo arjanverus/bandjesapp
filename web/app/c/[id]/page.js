@@ -8,7 +8,7 @@ import Faces, { Face } from '@/components/Faces'
 import { allFavorites, fansOf } from '@/lib/favorites'
 import { ensureGuests, withGuests } from '@/lib/guests'
 import { setlistSearchUrl, latestSetlist } from '@/lib/setlist'
-import { setRsvp, addTickets, markSpare, takeTicket, removeTicket, hideConcert } from '../../actions'
+import { toggleFavorite, setRsvp, addTickets, markSpare, takeTicket, removeTicket, hideConcert } from '../../actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +54,13 @@ export default async function Concert({ params }) {
     <>
       <section className="poster hero" style={poster(c.artist)}>
         <a className="back" href="/">← Agenda</a>
+        <form action={toggleFavorite} className="favstar">
+          <input type="hidden" name="artist" value={c.artist} />
+          <input type="hidden" name="concert" value={c.id} />
+          <button type="submit" className={fans.some((f) => f.id === me.id) ? 'on' : ''} aria-label={fans.some((f) => f.id === me.id) ? 'Geen favoriet meer' : 'Maak favoriet'}>
+            {fans.some((f) => f.id === me.id) ? '★ Favoriet' : '☆ Favoriet'}
+          </button>
+        </form>
         <div>
           {!past && <span className="chip" style={{ background: 'rgba(0,0,0,.45)' }}>⏳ {countdown(c.date)}</span>}
           <div className="name" style={{ marginTop: 10, ...nameSize(c.artist, 96) }}>{c.artist}</div>
