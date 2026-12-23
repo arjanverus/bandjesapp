@@ -48,3 +48,23 @@ export async function rename(formData) {
   if (nameKey(name).length >= 2 && !clash) await sql`update members set name = ${name} where id = ${id}`
   revalidatePath('/beheer')
 }
+
+/** Lid en al zijn gegevens verwijderen (bijv. een testaccount). */
+export async function removeMember(formData) {
+  if (!(await isAdmin())) return
+  const id = Number(formData.get('id'))
+  if (!id || formData.get('zeker') !== 'on') return
+  await sql.begin(async (tx) => {
+    if (formData.get('concerten') === 'on') {
+      // Zelf toegevoegde concerten van dit lid (niet die uit de Concertradar).
+      await tx`delete from tickets where concert_id in (select id from concerts where added_by = ${id} and coalesce(source, '') <> 'concertradar')`
+      await tx`delete from rsvps where concert_id in (select id from concerts where added_by = ${id} and coalesce(source, '') <> 'concertradar')`
+      await tx`delete from concerts where added_by = ${id} and coalesce(source, '') <> 'concertradar'`
+    }
+    await tx`update concerts set added_by = null where added_by = ${id}`
+    await tx`delete from tickets where buyer_id = ${id}`
+    await tx`update tickets set holder_id = null, spare = true, guest = false where holder_id = ${id}`
+    await tx`delete from members where id = ${id}` // rsvps, favorieten, historie en meldingen gaan automatisch mee
+  })
+  revalidatePath('/beheer'); revalidatePath('/')
+}

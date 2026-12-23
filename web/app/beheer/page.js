@@ -2,7 +2,8 @@ import { sql } from '@/lib/db'
 import { requireAccess, ensureMemberAuth } from '@/lib/auth'
 import { Face } from '@/components/Faces'
 import LoginForm from './LoginForm'
-import { isAdmin, release, addNames, rename } from './actions'
+import { isAdmin, release, addNames, rename, removeMember } from './actions'
+import { ensureGuests } from '@/lib/guests'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +13,7 @@ export default async function Beheer() {
     return (<><p className="kicker">Alleen voor de beheerder</p><h1>Beheer</h1><LoginForm /></>)
   }
   await ensureMemberAuth()
+  await ensureGuests()
   const members = await sql`select id, name, claimed_at from members order by lower(name)`
   return (
     <>
@@ -33,6 +35,23 @@ export default async function Beheer() {
           </li>
         ))}
       </ul>
+      <h2>Lid verwijderen</h2>
+      <details>
+        <summary>Testaccount of oud lid helemaal weghalen</summary>
+        <form action={removeMember} className="panel">
+          <p className="small mute" style={{ marginTop: 0 }}>Verwijdert de naam met alle aanmeldingen, favorieten, al geziene concerten en meldingen. Kaartjes die dit lid kocht verdwijnen; kaartjes die het lid had, worden "kaartje over".</p>
+          <label className="field">Wie?
+            <select name="id" required defaultValue="">
+              <option value="" disabled>Kies een naam</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          <label className="check"><input type="checkbox" name="concerten" /> Ook de concerten die dit lid zelf heeft toegevoegd</label>
+          <label className="check"><input type="checkbox" name="zeker" required /> Ik weet het zeker, dit kan niet ongedaan worden</label>
+          <button className="primary" type="submit" style={{ background: 'var(--hot)' }}>Verwijder</button>
+        </form>
+      </details>
+
       <h2>Namen vooraf toevoegen</h2>
       <form action={addNames} className="panel">
         <label className="field">Namen, met komma's ertussen
