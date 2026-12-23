@@ -4,6 +4,7 @@ import { fmtDateTime, today } from '@/lib/format'
 import { poster, countdown, nameSize } from '@/lib/poster'
 import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
+import LazyList from '@/components/LazyList'
 import { allFavorites, fansOf, norm } from '@/lib/favorites'
 import { ensureGuests } from '@/lib/guests'
 
@@ -173,10 +174,10 @@ export default async function Home({ searchParams }) {
       )}
 
       {rest.length > 0 && (
-        <details>
-          <summary>Meer concerten ({rest.length})</summary>
-          {rest.map((c) => <Ticket key={c.id} c={c} />)}
-        </details>
+        <>
+          <h2>Meer concerten <span className="mute" style={{ fontSize: '.6em' }}>({rest.length})</span></h2>
+          <LazyList>{rest.map((c) => <Ticket key={c.id} c={c} />)}</LazyList>
+        </>
       )}
     </>
   )
