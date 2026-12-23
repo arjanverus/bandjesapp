@@ -53,7 +53,7 @@ export default async function Concert({ params }) {
   return (
     <>
       <section className="poster hero" style={poster(c.artist)}>
-        <a className="back" href="/">← Agenda</a>
+        <a className="back" href="/">← Radar</a>
         <form action={toggleFavorite} className="favstar">
           <input type="hidden" name="artist" value={c.artist} />
           <input type="hidden" name="concert" value={c.id} />

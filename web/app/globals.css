@@ -126,3 +126,12 @@ details[open] summary::before{content:"▾ "}
 .hero .favstar{position:absolute;top:16px;right:16px;margin:0}
 .hero .favstar button{background:rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);color:#fff;padding:6px 14px;border-radius:999px;font-size:14px;font-weight:700;box-shadow:none}
 .hero .favstar button.on{background:var(--sun);color:#1a0b14;border-color:var(--sun)}
+/* Radar-filters */
+.filters{display:flex;gap:8px;overflow-x:auto;margin:14px calc(-1*max(16px,4vw)) 4px;padding:2px max(16px,4vw) 6px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters a{flex:none;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
+.filters a span{font-size:12px;color:var(--mute);font-weight:700}
+.filters a.gold{border-color:rgba(255,180,0,.5)}
+.filters a.on{background:linear-gradient(135deg,var(--hot),var(--sun));border-color:transparent;color:#1a0b14}
+.filters a.on span{color:#1a0b14}
+.ticket.fav{box-shadow:0 0 0 1.5px var(--sun),0 10px 30px -12px rgba(255,180,0,.45)}

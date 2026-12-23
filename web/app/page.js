@@ -17,7 +17,7 @@ function Ticket({ c }) {
   const saleSoon = c.sale_start && new Date(c.sale_start) > new Date()
   const p = poster(c.artist)
   return (
-    <a className="ticket" href={`/c/${encodeURIComponent(c.id)}`}>
+    <a className={`ticket${c.my_fav ? ' fav' : ''}`} href={`/c/${encodeURIComponent(c.id)}`}>
       <span className="stub" style={p}>
         <span className="w">{part(c.date, { weekday: 'short' })}</span>
         <span className="d">{part(c.date, { day: 'numeric' })}</span>
@@ -42,7 +42,17 @@ function Ticket({ c }) {
   )
 }
 
-export default async function Home() {
+const FILTERS = [
+  ['alles', 'Alles'],
+  ['favorieten', '⭐ Mijn favorieten'],
+  ['groep', '👥 Met de groep'],
+  ['nieuw', '✨ Nieuw'],
+  ['verkoop', '🎟️ Verkoop'],
+  ['gaan', '🤘 Ik ga'],
+]
+
+export default async function Home({ searchParams }) {
+  const { filter = 'alles' } = await searchParams
   const me = await requireMember()
   await ensureGuests()
   const rows = await sql`
@@ -80,11 +90,48 @@ export default async function Home() {
   const favRows = rows.filter((c) => c.my_fav && !group.includes(c) && !soon.includes(c) && !fresh.includes(c))
   const rest = rows.filter((c) => !group.includes(c) && !soon.includes(c) && !fresh.includes(c) && !favRows.includes(c))
 
+  const pick = {
+    favorieten: rows.filter((c) => c.my_fav),
+    groep: group,
+    nieuw: rows.filter((c) => c.is_new),
+    verkoop: rows.filter((c) => c.sale_start && new Date(c.sale_start) > now),
+    gaan: mine,
+  }
+  const active = pick[filter] ? filter : 'alles'
+  const count = (k) => (k === 'alles' ? rows.length : pick[k].length)
+
+  const bar = (
+    <nav className="filters" aria-label="Filter">
+      {FILTERS.map(([k, label]) => (
+        <a key={k} href={k === 'alles' ? '/' : `/?filter=${k}`} className={`${k === active ? 'on' : ''}${k === 'favorieten' && count(k) ? ' gold' : ''}`}>
+          {label}{k !== 'alles' ? <span>{count(k)}</span> : null}
+        </a>
+      ))}
+    </nav>
+  )
+
+  if (active !== 'alles') {
+    const list = pick[active]
+    return (
+      <>
+        <p className="kicker">Concert Radar 📡</p>
+        <h1>Waar gaan we heen?</h1>
+        {bar}
+        {list.length ? list.map((c) => <Ticket key={c.id} c={c} />) : (
+          <p className="empty">{active === 'favorieten'
+            ? <>Nog geen concerten van je favorieten. Tik bij een concert op ☆ Favoriet, of zet ze op je <a href="/ik">Ik-pagina</a>.</>
+            : 'Niets gevonden met dit filter.'}</p>
+        )}
+      </>
+    )
+  }
+
   return (
     <>
-      <p className="kicker">Hoi {me.name} 👋</p>
+      <p className="kicker">Hoi {me.name} 👋 · Concert Radar 📡</p>
       <h1>Waar gaan we heen?</h1>
       <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} />
+      {bar}
 
       {next && (
         <a className="poster feature" href={`/c/${encodeURIComponent(next.id)}`} style={poster(next.artist)}>

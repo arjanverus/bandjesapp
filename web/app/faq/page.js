@@ -48,7 +48,7 @@ export default async function Faq() {
 
       <h2>🎸 Concerten</h2>
       <Q q="Waar komen de concerten vandaan?">
-        <p>Elke avond rond 18:00 zet de Concertradar nieuwe concerten in de app: op basis van zaalagenda's, de favorieten van de groep, wat jullie al gezien hebben en ieders woonplaats. Bij elk concert staat waarom het leuk is.</p>
+        <p>Onder <b>Radar</b> in het menu staan alle concerten. Bovenaan kun je filteren, bijvoorbeeld op <b>⭐ Mijn favorieten</b>. Elke avond rond 18:00 zet de Concertradar nieuwe concerten in de app: op basis van zaalagenda's, de favorieten van de groep, wat jullie al gezien hebben en ieders woonplaats. Bij elk concert staat waarom het leuk is.</p>
       </Q>
       <Q q="Hoe voeg ik zelf een concert toe?">
         <p>Tik op <b>＋ Toevoegen</b> en plak de link van het concert (zaal, Ticketmaster…). De app leest de gegevens uit. Lukt dat niet, vul het dan met de hand in. Op je telefoon kun je ook vanuit een andere app via <b>Deel</b> een link naar de BandjesApp sturen. De groep krijgt een melding.</p>
