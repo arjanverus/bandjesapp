@@ -1,5 +1,6 @@
 // "Wat is nieuw" onderaan de Hulp-pagina. Nieuwste bovenaan; voeg bij elke nieuwe functie een regel toe.
 export const CHANGELOG = [
+  { date: '2026-12-25', items: ['Fix: de dagelijkse radar-samenvatting kwam soms stil binnen omdat hij de melding van gisteren verving. Nu krijg je elke dag een eigen melding.'] },
   { date: '2026-12-23', items: [
     'Inloggen op je iPad, laptop of nieuwe telefoon met een koppelcode of QR-code, of goedkeuren vanaf je andere apparaat. Zie Ik › Apparaten.',
     'Favorieten van anderen met één tik op ＋ overnemen.',

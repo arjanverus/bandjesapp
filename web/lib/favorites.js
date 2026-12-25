@@ -80,7 +80,7 @@ export async function notifyRadarDigest() {
   const r = await push('all', {
     title: `📡 ${fresh.length} nieuw${fresh.length === 1 ? ' concert' : 'e concerten'} op de radar`,
     body: `${list}. Zin in?`,
-    url: fresh.length === 1 ? concertUrl(fresh[0].id) : '/?filter=nieuw', tag: 'radar'
+    url: fresh.length === 1 ? concertUrl(fresh[0].id) : '/?filter=nieuw', tag: `radar-${today()}`
   })
   await sql`update concerts set radar_notified_at = now() where id in ${sql(fresh.map((c) => c.id))}`
   return { concerts: fresh.length, sent: r.sent || 0 }

@@ -8,6 +8,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(data.title || 'BandjesApp', {
     body: data.body || '',
     tag: data.tag,
+    renotify: !!data.tag, // een nieuwe melding met dezelfde tag moet weer piepen, niet stil de oude vervangen
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     data: { url: data.url || '/' }
