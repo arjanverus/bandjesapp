@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime } from './format'
 import { notifyFavorites } from './favorites'
 import { dailyHistory } from './history'
 import { ensureGuests } from './guests'
+import { ensureConcertDay, goingIds, currentMeetup } from './concertday'
 
 const ANNOUNCE_DAYS = Number(process.env.ANNOUNCE_DAYS || 7)
 const REMINDER_DAYS = Number(process.env.REMINDER_DAYS || 7)
@@ -76,12 +77,13 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
 
   // 3. Reminder een week voor het concert.
   const remind = await sql`
-    select * from concerts c
+    select c.*, (c.date - ${day(now)})::int as days_left from concerts c
     where not c.hidden and c.reminder_at is null
       and c.date - ${REMINDER_DAYS}::int <= ${day(now)} and c.date >= ${day(now)}
       and (exists (select 1 from tickets t where t.concert_id = c.id)
            or exists (select 1 from rsvps r where r.concert_id = c.id and r.status = 'mee'))`
   for (const c of remind) {
+    if (c.days_left === 0) { await sql`update concerts set reminder_at = now() where id = ${c.id}`; continue } // vandaag: dat doet Concertdag
     const tickets = await sql`
       select t.*, h.name as holder_name from tickets t left join members h on h.id = t.holder_id
       where t.concert_id = ${c.id} order by h.name`
@@ -91,7 +93,7 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
     const rs = await sql`select member_id from rsvps where concert_id = ${c.id} and status in ('mee', 'misschien')`
     const people = [...new Set([...holders.map((t) => t.holder_id), ...rs.map((r) => r.member_id)])]
     await send(people, {
-      title: `📅 Over een week: ${c.artist}`,
+      title: `📅 ${c.days_left >= 7 ? 'Over een week' : c.days_left === 1 ? 'Morgen' : `Over ${c.days_left} dagen`}: ${c.artist}`,
       body: `${fmtDate(c.date)}${c.venue ? ' · ' + c.venue : ''}. ` +
         (holders.length ? `Kaartjes: ${holders.map((t) => t.holder_name).join(', ')}.` : 'Nog niemand heeft een kaartje geregistreerd.') +
         (spare ? ` ${spare} kaartje${spare > 1 ? 's' : ''} over!` : ''),
@@ -107,6 +109,23 @@ export async function runDaily({ now = new Date(), send = push } = {}) {
     await sql`update concerts set reminder_at = now() where id = ${c.id}`
     done.reminders++
   }
+  // 4a. Concertdag: 's ochtends een seintje voor wie vanavond gaat.
+  await ensureConcertDay()
+  done.concertday = 0
+  for (const c of await sql`select * from concerts where not hidden and day_notified_at is null and date = ${day(now)}`) {
+    const who = await goingIds(c.id)
+    if (who.length) {
+      const meet = await currentMeetup(c.id)
+      await send(who, {
+        title: `🎉 Vanavond: ${c.artist}`,
+        body: meet ? `Afspreken bij ${meet.place}${meet.at ? ` om ${meet.at}` : ''}. Ben je erbij?` : `${c.venue || ''}${c.doors ? `, deuren ${c.doors}` : ''}. Spreek af waar jullie elkaar zien.`.replace(/^, /, ''),
+        url: concertUrl(c.id) + '#dag', tag: `day-${c.id}`
+      })
+      done.concertday++
+    }
+    await sql`update concerts set day_notified_at = now() where id = ${c.id}`
+  }
+
   // 4b. De dag na een concert: "Hoe was het?" voor wie er was.
   await sql`alter table concerts add column if not exists review_asked_at timestamptz`
   const yesterday = new Date(now.getTime() - 24 * 3600 * 1000)

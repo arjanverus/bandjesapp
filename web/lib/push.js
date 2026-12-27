@@ -22,8 +22,10 @@ export const KINDS = [
   ['radar', '📡 Dagelijkse radar', 'Eén samenvatting per dag als de radar nieuwe concerten vond'],
   ['nieuw', '🎸 Door de groep toegevoegd', 'Iemand zette zelf een concert op de lijst'],
   ['review', '⭐ Hoe was het?', 'De dag na een concert: geef je cijfer'],
+  ['concertdag', '🎉 Concertdag', 'Op de dag zelf, en als iemand een afspreekplek voorstelt'],
+  ['ontdek', '🎧 Ontdek', 'Elke week 5 artiesten die lijken op de favorieten van de groep'],
 ]
-const TAG_KIND = { announce: 'presale', sale: 'verkoopdag', remind: 'reminder', spare: 'kaartjes', tickets: 'kaartjes', take: 'kaartjes', fav: 'favoriet', radar: 'radar', new: 'nieuw', review: 'review' }
+const TAG_KIND = { announce: 'presale', sale: 'verkoopdag', remind: 'reminder', spare: 'kaartjes', tickets: 'kaartjes', take: 'kaartjes', fav: 'favoriet', radar: 'radar', new: 'nieuw', review: 'review', day: 'concertdag', meet: 'concertdag', ontdek: 'ontdek' }
 export const kindOf = (payload) => payload.kind || TAG_KIND[String(payload.tag || '').split('-')[0]] || null
 
 let schemaChecked = false

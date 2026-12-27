@@ -6,6 +6,7 @@ import PushToggle from '@/components/PushToggle'
 import Faces from '@/components/Faces'
 import LazyList from '@/components/LazyList'
 import LoginRequests from '@/components/LoginRequests'
+import Discover from '@/components/Discover'
 import { groupRatings } from '@/lib/history'
 import { allFavorites, fansOf, norm } from '@/lib/favorites'
 import { ensureGuests } from '@/lib/guests'
@@ -77,6 +78,11 @@ export default async function Home({ searchParams }) {
     where not c.hidden and c.date >= ${today()}
     order by c.date`
 
+  const tonight = await sql`select c.id, c.artist, c.date = ${today()}::date as is_today from concerts c
+    where not c.hidden and c.date between ${today()}::date and ${today()}::date + 1
+      and (exists (select 1 from rsvps r where r.concert_id = c.id and r.member_id = ${me.id} and r.status = 'mee')
+        or exists (select 1 from tickets t where t.concert_id = c.id and t.holder_id = ${me.id} and not t.spare))
+    order by c.date`
   const favs = await allFavorites()
   const gr = await groupRatings()
   for (const c of rows) {
@@ -148,6 +154,11 @@ export default async function Home({ searchParams }) {
       <p className="kicker">Hoi {me.name} 👋 · Concert Radar 📡</p>
       <h1>Waar gaan we heen?</h1>
       <LoginRequests memberId={me.id} />
+      {tonight.map((c) => (
+        <a key={c.id} href={`/c/${encodeURIComponent(c.id)}#dag`} className="panel approve" style={{ display: 'block', textDecoration: 'none', margin: '12px 0' }}>
+          <b>🎉 {c.is_today ? 'Vanavond' : 'Morgen'}: {c.artist}</b> <span className="small">· tijden en waar jullie afspreken →</span>
+        </a>
+      ))}
       <PushToggle vapidKey={process.env.VAPID_PUBLIC_KEY} hideWhenOn />
       {bar}
 
@@ -171,6 +182,8 @@ export default async function Home({ searchParams }) {
 
       <h2>Nieuw toegevoegd</h2>
       {fresh.length ? fresh.map((c) => <Ticket key={c.id} c={c} />) : <p className="empty">Deze week nog niets nieuws. Zelf iets gezien? Tik op ＋ Toevoegen.</p>}
+
+      <Discover myFavNorms={new Set(favs.filter((f) => f.member_id === me.id).map((f) => norm(f.artist)))} upcoming={rows} />
 
       {favRows.length > 0 && (
         <>

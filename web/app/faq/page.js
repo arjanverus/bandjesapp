@@ -92,6 +92,10 @@ export default async function Faq() {
         <p>Tik op het concert op <b>Kan niet</b>. Had je al een kaartje, zet het dan over (zie Kaartjes).</p>
       </Q>
 
+      <Q q="Waar spreken we af op de concertdag?">
+        <p>In de week van een concert staat op de concertpagina een blok <b>Concertdag</b>. Daar zie je de tijden: deuren, voorprogramma, hoofdact en einde. Iedereen kan ze invullen of aanpassen. Bij <b>Waar spreken we af?</b> stel je een plek en tijd voor. Wie meegaat krijgt een melding en tikt op <b>Ik ben er</b>, <b>Ik kom later</b> of <b>Direct naar de zaal</b>. Op de dag zelf krijg je 's ochtends een seintje.</p>
+      </Q>
+
       <h2>🎫 Kaartjes</h2>
       <Q q="Ik heb kaarten gekocht, hoe registreer ik dat?">
         <p>Open het concert, tik op <b>Ik heb kaarten gekocht</b> en vink aan voor wie ze zijn, ook gasten. Heb je er meer gekocht dan nodig, vul dan <b>Extra kaartjes</b> in. De groep krijgt een melding.</p>
@@ -115,6 +119,9 @@ export default async function Faq() {
       <Q q="Wat doen favoriete artiesten?">
         <p>Zet op je Ik-pagina je favoriete artiesten. Komt er een concert van een van hen in de app, dan krijg jij een eigen melding, en de Concertradar zoekt er gericht naar.</p>
       </Q>
+      <Q q="Wat is Ontdek?">
+        <p>Elke week zet de Concertradar 5 artiesten in de app die lijken op de favorieten van de groep. Je vindt ze bij <b>🎧 Ontdek deze week</b> in de Concert Radar. Tik op <b>Luister</b> om ze op Spotify te horen, of op <b>＋ Favoriet</b> als je ze goed vindt. Speelt zo'n artiest binnenkort, dan staat dat erbij.</p>
+      </Q>
       <Q q="Kan ik favorieten van anderen overnemen?">
         <p>Ja. Op je Ik-pagina staat <b>Favorieten van de rest</b>. Tik op ＋ bij een artiest en hij staat ook bij jouw favorieten. Hoe je een naam spelt maakt niet uit: "nick cave" en "Nick Cave" tellen als één.</p>
       </Q>
@@ -134,6 +141,8 @@ export default async function Faq() {
         <ul>
           <li>🎟️ Een presale of voorverkoop start <b>binnen 7 dagen</b>.</li>
           <li>⏰ <b>Vandaag start de verkoop</b> van een concert waar mensen mee willen en nog niemand kaartjes heeft. Wie kaarten kan halen, krijgt de oproep.</li>
+          <li>🎉 <b>Op de concertdag</b>: "Vanavond: …", met waar jullie afspreken.</li>
+          <li>🎧 <b>Eén keer per week</b>: nieuwe artiesten bij Ontdek.</li>
           <li>📅 <b>Een week voor het concert</b>: reminder met wie er een kaartje heeft. Zijn er kaartjes over, dan krijgt de rest een seintje.</li>
           <li>🤘 <b>De dag na het concert</b>: "Hoe was het?", als je er een kaartje voor had of Ik ga! zei.</li>
         </ul>
@@ -148,6 +157,7 @@ export default async function Faq() {
           <li>🔁 Iemand kan niet en zet een kaartje over.</li>
           <li>✅ Iemand neemt jouw kaartje over.</li>
           <li>🎸 Iemand zet een nieuw concert op de lijst.</li>
+          <li>📍 Iemand stelt een afspreekplek voor bij een concert waar jij heen gaat.</li>
           <li>🔐 Een nieuw apparaat wil inloggen met jouw naam. Keur alleen goed als jij het zelf bent.</li>
         </ul>
         <p className="small mute">Van je eigen acties krijg je geen melding, en elke melding komt maar één keer. Op je Ik-pagina kun je bij <b>Welke meldingen wil je krijgen?</b> elke soort apart aan- of uitzetten.</p>

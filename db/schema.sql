@@ -147,3 +147,16 @@ create table if not exists link_attempts (ip text not null, at timestamptz not n
 
 -- Meldingenlogboek (de app maakt dit ook zelf aan)
 create table if not exists push_log (id serial primary key, at timestamptz not null default now(), kind text, tag text, title text, body text, url text, target text, sent int not null default 0, people jsonb not null default '[]');
+
+-- Concertdag en Ontdek (de app maakt dit ook zelf aan)
+alter table concerts add column if not exists doors text;
+alter table concerts add column if not exists support text;
+alter table concerts add column if not exists support_time text;
+alter table concerts add column if not exists main_time text;
+alter table concerts add column if not exists end_time text;
+alter table concerts add column if not exists day_note text;
+alter table concerts add column if not exists day_notified_at timestamptz;
+create table if not exists meetups (id serial primary key, concert_id text not null references concerts(id) on delete cascade, place text not null, at text, by_member int references members(id) on delete set null, created_at timestamptz not null default now());
+create table if not exists meetup_answers (meetup_id int not null references meetups(id) on delete cascade, member_id int not null references members(id) on delete cascade, status text not null, note text, updated_at timestamptz not null default now(), primary key (meetup_id, member_id));
+create table if not exists discover (id serial primary key, week date not null, artist text not null, norm text not null, because text, link text, created_at timestamptz not null default now(), unique (week, norm));
+create table if not exists discover_weeks (week date primary key, notified_at timestamptz);

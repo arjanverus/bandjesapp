@@ -3,6 +3,8 @@ import { sql } from '@/lib/db'
 import { cookies } from 'next/headers'
 import { KEY_COOKIE, currentMember } from '@/lib/auth'
 import ShareButton from '@/components/ShareButton'
+import ConcertDay from '@/components/ConcertDay'
+import { ensureConcertDay } from '@/lib/concertday'
 import { fmtDateTime } from '@/lib/format'
 import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
 import { Suspense } from 'react'
@@ -70,6 +72,7 @@ function SharedPreview({ c, hasKey }) {
 
 export default async function Concert({ params }) {
   const { id } = await params
+  await ensureConcertDay()
   const [c] = await sql`select * from concerts where id = ${decodeURIComponent(id)}`
   if (!c) notFound()
   const jar = await cookies()
@@ -112,6 +115,9 @@ export default async function Concert({ params }) {
     myRating = ratings.find((r) => r.member_id === me.id) || null
     wasThere = !!myRating || holderIds.has(me.id) || mine?.status === 'mee'
   }
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now)
+  const days = Math.round((new Date(c.date + 'T12:00:00Z') - new Date(todayStr + 'T12:00:00Z')) / 864e5)
+  const showDay = days >= 0 && days <= 7 && (mine?.status === 'mee' || holderIds.has(me.id) || days <= 1)
   const rated = ratings.filter((r) => r.rating)
   const avg = rated.length ? rated.reduce((n, r) => n + r.rating, 0) / rated.length : 0
 
@@ -136,6 +142,8 @@ export default async function Concert({ params }) {
           </div>
         </div>
       </section>
+
+      {showDay && <ConcertDay c={c} me={me} days={days} goingCount={going.length} />}
 
       {past && (
         <section className="panel" style={{ marginTop: 18 }}>

@@ -173,3 +173,17 @@ details[open] summary::before{content:"▾ "}
 .pushlog>li{margin-bottom:10px;padding:12px 14px}
 .who-got{list-style:none;padding:0;margin:8px 0 0}
 .who-got li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+
+.concertday{margin-top:18px}
+.concertday .time{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.concertday .time b{width:56px;color:var(--sun);flex:none}
+.daytimes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.daytimes label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.daytimes label.wide,.daytimes button{grid-column:1/-1}
+.daytimes input{padding:10px 12px}
+
+.discover{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin:0 -4px}
+.dcard{flex:0 0 78%;scroll-snap-align:start;border-radius:22px;padding:16px;min-height:200px;display:flex;flex-direction:column;border:1px solid var(--line)}
+.dname{font-family:var(--display);font-size:32px;line-height:1;text-transform:uppercase}
+.dcard .btn{padding:8px 12px;font-size:14px;background:rgba(0,0,0,.35)}
+.dcard .btn.on{color:#0d0716;background:var(--sun)}

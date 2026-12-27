@@ -334,3 +334,48 @@ export async function rateShow(formData) {
   revalidatePath('/ik'); revalidatePath('/ik/concerten'); revalidatePath('/')
   if (concertId) revalidatePath(`/c/${concertId}`)
 }
+
+// ── Concertdag ──
+const hhmm = (v) => { const s = String(v || '').trim(); return /^\d{1,2}[:.]\d{2}$/.test(s) ? s.replace('.', ':').padStart(5, '0') : null }
+
+export async function saveDayTimes(formData) {
+  await requireMember()
+  const { ensureConcertDay } = await import('@/lib/concertday')
+  await ensureConcertDay()
+  const id = String(formData.get('concert'))
+  const support = String(formData.get('support') || '').trim().slice(0, 80) || null
+  const note = String(formData.get('day_note') || '').trim().slice(0, 140) || null
+  await sql`update concerts set doors = ${hhmm(formData.get('doors'))}, support = ${support}, support_time = ${hhmm(formData.get('support_time'))},
+    main_time = ${hhmm(formData.get('main_time'))}, end_time = ${hhmm(formData.get('end_time'))}, day_note = ${note} where id = ${id}`
+  revalidatePath(`/c/${id}`)
+}
+
+export async function proposeMeetup(formData) {
+  const me = await requireMember()
+  const { ensureConcertDay, goingIds } = await import('@/lib/concertday')
+  await ensureConcertDay()
+  const id = String(formData.get('concert'))
+  const place = String(formData.get('place') || '').trim().slice(0, 80)
+  const at = hhmm(formData.get('at'))
+  if (place.length < 2) return
+  const [c] = await sql`select id, artist from concerts where id = ${id}`
+  if (!c) return
+  const [m] = await sql`insert into meetups (concert_id, place, at, by_member) values (${id}, ${place}, ${at}, ${me.id}) returning id`
+  await sql`insert into meetup_answers (meetup_id, member_id, status) values (${m.id}, ${me.id}, 'er')`
+  const going = (await goingIds(id)).filter((x) => x !== me.id)
+  if (going.length) await push(going, { title: `📍 ${c.artist}: afspreken bij ${place}${at ? ` om ${at}` : ''}`, body: `Voorstel van ${me.name}. Ben je erbij?`, url: `/c/${encodeURIComponent(id)}#dag`, tag: `meet-${id}` })
+  revalidatePath(`/c/${id}`)
+}
+
+export async function answerMeetup(formData) {
+  const me = await requireMember()
+  const { ensureConcertDay } = await import('@/lib/concertday')
+  await ensureConcertDay()
+  const mid = Number(formData.get('meetup'))
+  const status = formData.get('status') === 'later' ? 'later' : formData.get('status') === 'niet' ? 'niet' : 'er'
+  const note = String(formData.get('note') || '').trim().slice(0, 60) || null
+  await sql`insert into meetup_answers (meetup_id, member_id, status, note) values (${mid}, ${me.id}, ${status}, ${note})
+    on conflict (meetup_id, member_id) do update set status = excluded.status, note = coalesce(excluded.note, meetup_answers.note), updated_at = now()`
+  const [m] = await sql`select concert_id from meetups where id = ${mid}`
+  if (m) revalidatePath(`/c/${m.concert_id}`)
+}
