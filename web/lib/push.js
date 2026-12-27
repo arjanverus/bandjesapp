@@ -35,6 +35,14 @@ export async function ensurePushTable() {
     keys jsonb not null,
     created_at timestamptz not null default now())`
   await sql`alter table members add column if not exists notify_off text[] not null default '{}'`
+  // Logboek: per melding wie hem kreeg (alleen voor de beheerder, ouder dan 90 dagen wordt opgeruimd).
+  await sql`create table if not exists push_log (
+    id serial primary key,
+    at timestamptz not null default now(),
+    kind text, tag text, title text, body text, url text,
+    target text,             -- 'all' of 'leden'
+    sent int not null default 0,
+    people jsonb not null default '[]')`
   schemaChecked = true
 }
 
@@ -48,20 +56,42 @@ export async function push(to, payload, { except } = {}) {
   await ensurePushTable()
   if (Array.isArray(to) && to.length === 0) return { sent: 0 }
   const subs = to === 'all'
-    ? await sql`select * from push_subscriptions s join members m on m.id = s.member_id where not m.opted_out`
-    : await sql`select * from push_subscriptions s join members m on m.id = s.member_id where s.member_id in ${sql(to)} and not m.opted_out`
+    ? await sql`select s.endpoint, s.keys, s.member_id, m.notify_off from push_subscriptions s join members m on m.id = s.member_id where not m.opted_out`
+    : await sql`select s.endpoint, s.keys, s.member_id, m.notify_off from push_subscriptions s join members m on m.id = s.member_id where s.member_id in ${sql(to)} and not m.opted_out`
   let sent = 0
   const kind = kindOf(payload)
-  await Promise.all(subs.filter((s) => s.member_id !== except && !(kind && (s.notify_off || []).includes(kind))).map(async (s) => {
+  const per = new Map() // member_id -> { ok, fail, gone, off, self }
+  const tally = (id, k) => { const r = per.get(id) || { ok: 0, fail: 0, gone: 0, off: 0, self: 0 }; r[k]++; per.set(id, r) }
+  await Promise.all(subs.map(async (s) => {
+    if (s.member_id === except) return tally(s.member_id, 'self')
+    if (kind && (s.notify_off || []).includes(kind)) return tally(s.member_id, 'off')
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), { TTL: 60 * 60 * 24 })
-      sent++
+      sent++; tally(s.member_id, 'ok')
     } catch (e) {
-      if (e.statusCode === 404 || e.statusCode === 410) await sql`delete from push_subscriptions where endpoint = ${s.endpoint}`
-      else console.error('push mislukt', e.statusCode ?? e.message, e.body ?? '')
+      if (e.statusCode === 404 || e.statusCode === 410) { tally(s.member_id, 'gone'); await sql`delete from push_subscriptions where endpoint = ${s.endpoint}` }
+      else { tally(s.member_id, 'fail'); console.error('push mislukt', e.statusCode ?? e.message, e.body ?? '') }
     }
   }))
+  await logPush(to, payload, kind, sent, per, except).catch((e) => console.error('pushlog mislukt', e.message))
   return { sent }
+}
+
+async function logPush(to, payload, kind, sent, per, except) {
+  // Wie de melding had moeten krijgen maar geen meldingen aan heeft, komt er ook in.
+  const ids = to === 'all'
+    ? (await sql`select id from members where claimed_at is not null and not opted_out`).map((m) => m.id)
+    : to
+  const all = [...new Set([...ids, ...per.keys()])]
+  const names = new Map(all.length ? (await sql`select id, name from members where id in ${sql(all)}`).map((m) => [m.id, m.name]) : [])
+  const people = all.filter((id) => id !== except).map((id) => {
+    const r = per.get(id)
+    const status = !r ? 'geen' : r.ok ? 'ok' : r.off ? 'uit' : r.gone ? 'verlopen' : r.fail ? 'mislukt' : 'geen'
+    return { id, name: names.get(id) || `#${id}`, status, devices: r?.ok || 0 }
+  }).sort((a, b) => a.name.localeCompare(b.name))
+  await sql`insert into push_log (kind, tag, title, body, url, target, sent, people)
+    values (${kind}, ${payload.tag || null}, ${payload.title || null}, ${payload.body || null}, ${payload.url || null}, ${to === 'all' ? 'all' : 'leden'}, ${sent}, ${sql.json(people)})`
+  await sql`delete from push_log where at < now() - interval '90 days'`
 }
 
 export const concertUrl = (id) => `/c/${encodeURIComponent(id)}`

@@ -166,6 +166,9 @@ export default async function Faq() {
       <Q q="Blijven mijn gegevens bewaard als de app wordt bijgewerkt?">
         <p>Ja. Bij updates komt er alleen iets bij. Je aanmeldingen, kaartjes, favorieten, cijfers en concerthistorie blijven staan.</p>
       </Q>
+      <Q q="Wie kan zien welke meldingen ik krijg?">
+        <p>Alleen de beheerder. Die ziet per melding wie hem kreeg, of wie die soort heeft uitgezet, zodat hij kan helpen als meldingen niet aankomen. Het logboek wordt na 90 dagen gewist.</p>
+      </Q>
       <Q q="Iemand anders probeert in te loggen met mijn naam">
         <p>Tik op <b>Weigeren</b>. Bij <b>Ik › Apparaten</b> zie je waar je bent ingelogd en kun je een onbekend apparaat afmelden.</p>
       </Q>
