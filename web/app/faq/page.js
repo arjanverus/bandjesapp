@@ -71,8 +71,13 @@ export default async function Faq() {
           <li><b>Alvast luisteren</b>: de artiest op Spotify.</li>
           <li><b>Zet in agenda</b>: het concert in je agenda.</li>
           <li><b>Wat spelen ze?</b>: de setlist van hun laatste show.</li>
+          <li><b>📤 Deel</b>: stuur het concert naar WhatsApp of kopieer de link.</li>
           <li><b>☆ Favoriet</b> (rechtsboven): de artiest als favoriet bewaren, ook als je niet meegaat.</li>
         </ul>
+      </Q>
+
+      <Q q="Ik krijg een concertlink in WhatsApp, maar hij opent niet in de app">
+        <p>Op de iPhone opent een link altijd in Safari, niet in de app op je beginscherm. Dat bepaalt Apple. Open de BandjesApp dan zelf en zoek op de artiest. Op Android opent de link meestal wel meteen in de app.</p>
       </Q>
 
       <h2>🤘 Meegaan</h2>

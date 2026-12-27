@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation'
 import { sql } from '@/lib/db'
-import { requireMember } from '@/lib/auth'
+import { cookies } from 'next/headers'
+import { KEY_COOKIE, currentMember } from '@/lib/auth'
+import ShareButton from '@/components/ShareButton'
 import { fmtDateTime } from '@/lib/format'
 import { poster, countdown, linkKind, spotifyUrl, nameSize } from '@/lib/poster'
 import { Suspense } from 'react'
@@ -19,11 +21,61 @@ const TZ = 'Europe/Amsterdam'
 const part = (d, o) => new Intl.DateTimeFormat('nl-NL', { ...o, timeZone: TZ }).format(new Date(d + 'T12:00:00Z'))
 const LABEL = { mee: 'Gaat mee', misschien: 'Misschien', niet: 'Kan niet' }
 
+const longDate = (d) => part(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+export async function generateMetadata({ params }) {
+  const { id } = await params
+  const [c] = await sql`select artist, date::text as date, venue, city, why from concerts where id = ${decodeURIComponent(id)}`
+  if (!c) return { title: 'BandjesApp' }
+  const title = `${c.artist} · ${longDate(c.date)}`
+  const description = [c.venue, c.city].filter(Boolean).join(', ') + (c.why ? ` · ${c.why}` : '')
+  return { title: `${c.artist} · BandjesApp`, description, openGraph: { title, description, siteName: 'BandjesApp', type: 'website' } }
+}
+
+/** Voor wie de link opent zonder ingelogd te zijn (bijv. vanuit WhatsApp in Safari). */
+function SharedPreview({ c, hasKey }) {
+  const kind = linkKind(c.link)
+  return (
+    <>
+      <section className="poster hero" style={poster(c.artist)}>
+        <div>
+          <div className="name" style={{ marginTop: 10, ...nameSize(c.artist, 96) }}>{c.artist}</div>
+          <div className="datebox">
+            <span className="big">{part(c.date, { day: 'numeric' })}</span>
+            <span className="sub">{part(c.date, { weekday: 'long' })}<br />{part(c.date, { month: 'long', year: 'numeric' })}</span>
+            <span className="sub">📍 {c.venue || 'Locatie volgt'}<br /><span style={{ fontWeight: 500 }}>{c.city}</span></span>
+          </div>
+        </div>
+      </section>
+      {c.why && <p className="why-big">“{c.why}”</p>}
+      <section className="panel approve" style={{ marginTop: 16 }}>
+        <h2 style={{ marginTop: 0 }}>Open in de BandjesApp</h2>
+        <p style={{ marginTop: 0 }}>Hier zie je niet wie er meegaat. Dat staat in de app.</p>
+        <ol className="steps">
+          <li><span>Open de <b>BandjesApp</b> vanaf je beginscherm.</span></li>
+          <li><span>Zoek in de Concert Radar op <b>{c.artist}</b>.</span></li>
+        </ol>
+        <p className="small mute" style={{ marginBottom: 0 }}>Een link uit WhatsApp opent op de iPhone altijd in Safari, niet in de app op je beginscherm. Dat bepaalt Apple.</p>
+      </section>
+      <div className="actions" style={{ marginTop: 14 }}>
+        {c.link && <a className="btn primary" href={c.link} target="_blank" rel="noopener">{kind === 'concert' ? '🎟️ Info & kaarten' : kind === 'zoek' ? '🔎 Zoek kaarten' : '🗓️ Zaalagenda'}</a>}
+        {hasKey
+          ? <a className="btn" href={`/wie?next=${encodeURIComponent('/c/' + c.id)}`}>Hier inloggen</a>
+          : <a className="btn" href="/koppel">Hier inloggen met koppelcode</a>}
+      </div>
+      {!hasKey && <p className="small mute">Nog geen BandjesApp? Open de groepslink uit de WhatsApp-groep.</p>}
+    </>
+  )
+}
+
 export default async function Concert({ params }) {
-  const me = await requireMember()
   const { id } = await params
   const [c] = await sql`select * from concerts where id = ${decodeURIComponent(id)}`
   if (!c) notFound()
+  const jar = await cookies()
+  const hasKey = !!process.env.GROUP_KEY && jar.get(KEY_COOKIE)?.value === process.env.GROUP_KEY
+  const me = hasKey ? await currentMember() : null
+  if (!me) return <SharedPreview c={c} hasKey={hasKey} />
 
   await ensureGuests()
   const rsvps = await sql`
@@ -131,6 +183,7 @@ export default async function Concert({ params }) {
         <a className="btn ghost" href={spotifyUrl(c.artist)} target="_blank" rel="noreferrer">🎧 Alvast luisteren</a>
         <a className="btn ghost" href={`/c/${encodeURIComponent(c.id)}/agenda.ics`}>📅 Zet in agenda</a>
         <a className="btn ghost" href="#setlist">🎤 Wat spelen ze?</a>
+        <ShareButton path={`/c/${encodeURIComponent(c.id)}`} title={c.artist} text={`🎸 ${c.artist} · ${longDate(c.date)}${c.venue ? ` in ${c.venue}` : ''}. Wie gaat er mee?`} />
       </div>
       {c.link && kind !== 'concert' && <p className="small mute" style={{ marginTop: -8 }}>Nog geen directe concertpagina: de link gaat naar {kind === 'zoek' ? 'de zoekresultaten op' : 'de agenda van'} {host}.</p>}
 
