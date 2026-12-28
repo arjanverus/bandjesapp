@@ -68,7 +68,11 @@ export async function push(to, payload, { except } = {}) {
     if (s.member_id === except) return tally(s.member_id, 'self')
     if (kind && (s.notify_off || []).includes(kind)) return tally(s.member_id, 'off')
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), { TTL: 60 * 60 * 24 })
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
+        TTL: 60 * 60 * 24,
+        // Zonder 'high' mag Apple (APNs) de melding uitstellen tot de telefoon toch al wakker is: ze bleven hangen tot iemand de app opende.
+        urgency: 'high'
+      })
       sent++; tally(s.member_id, 'ok')
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) { tally(s.member_id, 'gone'); await sql`delete from push_subscriptions where endpoint = ${s.endpoint}` }
